@@ -16,7 +16,8 @@ jobs:
           channel: stable
           cache: true
       - name: Unzip project
-        run: unzip -q private-agent-ibispaint-*.zip
+        run: |
+          unzip -q "$(ls private-agent-ibispaint-*.zip | sort -V | tail -n1)"
       - name: Build APK
         working-directory: private-agent-main
         run: |
