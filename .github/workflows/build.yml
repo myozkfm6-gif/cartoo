@@ -4,6 +4,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -18,6 +19,34 @@ jobs:
       - name: Unzip project
         run: |
           unzip -q "$(ls private-agent-ibispaint-*.zip | sort -V | tail -n1)"
+      - name: Build llama-server for Android (arm64)
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_ROOT}"
+          echo "Using NDK: $NDK"
+          cmake -S llama.cpp -B llama.cpp/build-android \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-28 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_NATIVE=OFF \
+            -DLLAMA_CURL=OFF \
+            -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_SERVER=ON \
+            -DCMAKE_C_FLAGS="-march=armv8-a" \
+            -DCMAKE_CXX_FLAGS="-march=armv8-a"
+          cmake --build llama.cpp/build-android --config Release -j"$(nproc)" --target llama-server
+          ls -la llama.cpp/build-android/bin/
+          mkdir -p private-agent-main/android/app/src/main/jniLibs/arm64-v8a
+          cp llama.cpp/build-android/bin/llama-server private-agent-main/android/app/src/main/jniLibs/arm64-v8a/libllama_server.so
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" private-agent-main/android/app/src/main/jniLibs/arm64-v8a/libllama_server.so || true
+          ls -la private-agent-main/android/app/src/main/jniLibs/arm64-v8a/
       - name: Build APK
         working-directory: private-agent-main
         run: |
