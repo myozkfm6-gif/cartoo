@@ -298,4 +298,17 @@ object Props {
             for ((dx, dy) in listOf(Pair(16f, 128f), Pair(-6f, 168f), Pair(4f, 206f))) ellipse(dx, dy, 8f, 5f, fill = listOf(colour, 0x4F8FE0, 0xF7D046)[(dy / 40).toInt() % 3], rot = 0.6f, wobble = 0f, n = 10)
         }
     }
+    /** طائرة كرتونية مستديرة بنوافذ ومروحة، تطير يميناً. */
+    fun airplane(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0xF2F2F2) = p.at(x, y, s) {
+        named("طائرة") {
+            // الذيل والجناح الخلفي قبل الجسم فيحجبهما
+            shape(listOf(Pt(-92f, -8f), Pt(-118f, -58f), Pt(-96f, -58f), Pt(-64f, -14f)), fill = 0xE0453A, smooth = false, wobble = 0f)
+            shape(listOf(Pt(-10f, -6f), Pt(-40f, -50f), Pt(-18f, -50f), Pt(22f, -6f)), fill = Palettes.mix(colour, 0x000000, 0.12f), smooth = false, wobble = 0f)
+            val body = Pen.bez(Pt(-100f, 0f), Pt(-100f, -30f), Pt(60f, -34f), Pt(92f, -6f), 18) + Pen.bez(Pt(92f, -6f), Pt(102f, 4f), Pt(80f, 24f), Pt(40f, 24f), 10) + listOf(Pt(-80f, 20f))
+            shape(body, fill = colour, smooth = true, wobble = 0f)
+            for (k in 0..3) ellipse(-50f + 26f * k, -6f, 7f, 7f, fill = 0x8FC6F0, wobble = 0f, n = 12)
+            shape(listOf(Pt(-6f, 8f), Pt(-46f, 52f), Pt(-20f, 52f), Pt(30f, 10f)), fill = Palettes.mix(colour, 0x000000, 0.08f), smooth = false, wobble = 0f)
+            ellipse(98f, 0f, 5f, 26f, fill = 0x4A3A30, wobble = 0f, n = 12)
+        }
+    }
 }

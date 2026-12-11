@@ -70,6 +70,7 @@ class ArtLibraryTest {
         "penguins_snow" to "بطريقين بالثلج",
         "frog_lake_panda" to "ضفدع وباندا عند البحيرة",
         "kite_butterflies" to "بنت تطير طائرة ورقية وثلاث فراشات في الحديقة",
+        "airplane_city" to "طيارة بيضاء فوق المدينة وقت الغروب",
         "generic_animal" to "ارسم حيوان لطيف بالغابة",
         "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",
     )
@@ -164,6 +165,8 @@ class ArtLibraryTest {
         // الطائرة الورقية لا تُقرأ طائراً، والفراشات في السماء
         assertEquals(listOf("girl", "kite"), Composer.parse("بنت تطير طائرة ورقية").items.map { it.kind })
         assertEquals(listOf("bird"), Composer.parse("طائر").items.map { it.kind })
+        assertEquals(listOf("airplane"), Composer.parse("ارسم طيارة فوق المدينة").items.map { it.kind })
+        assertEquals(listOf("airplane"), Composer.parse("طائرة").items.map { it.kind })
         assertEquals(3, Composer.parse("ثلاث فراشات فوق الحديقة").items.single { it.kind == "butterfly" }.count)
     }
 

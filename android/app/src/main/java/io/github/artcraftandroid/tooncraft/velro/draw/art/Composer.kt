@@ -29,6 +29,7 @@ object Composer {
         .replace(Regex("[^\\p{L}\\p{N}\\s#]"), " ")
         .replace(Regex("رجل\\s+(ال)?ثلج"), "سنومان").replace(Regex("تحت\\s+(ال)?(ماء|مي|مياه|بحر)"), "قاع").replace("snow man", "snowman")
         .replace(Regex("(طائره|طياره)\\s+(ورقيه|ورق|الورق)"), "طائرهورقيه")
+        .replace(Regex("(^|\\s)(ب|و|ال|بال|وال)?(طائره|طياره|طيارات|طائرات)(?=\\s|$)"), "$1airplane")
 
     /** يزيل أدوات التعريف والعطف والجر الملتصقة: «والقطه» ← «قطه». */
     private fun stem(w: String): List<String> {
@@ -87,6 +88,7 @@ object Composer {
         "umbrella" to listOf("مظله", "شمسيه", "umbrella"),
         "butterfly" to listOf("فراشه", "فراشات", "فراشتين", "butterfly", "butterflies"),
         "kite" to listOf("kite", "طائرهورقيه"),
+        "airplane" to listOf("airplane", "plane", "aeroplane", "jet"),
         "cloud" to listOf("غيمه", "غيوم", "سحاب", "سحابه", "cloud", "clouds"),
     )
     private val backdrops = mapOf(
@@ -275,7 +277,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         val castle = spec.items.firstOrNull { it.kind == "castle" }
         val stage = Backgrounds.draw(pen, spec.backdrop, spec.time,
             if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null, spec.weather)
-        val sky = spec.items.filter { it.kind in setOf("rainbow", "cloud", "star", "balloon", "butterfly", "kite") }
+        val sky = spec.items.filter { it.kind in setOf("rainbow", "cloud", "star", "balloon", "butterfly", "kite", "airplane") }
         val ground = spec.items.filter { it !in sky }.toMutableList()
         // الغابة بلا أشجار ليست غابة: نضيف صفاً من الأشجار في العمق إن لم يطلبها المستخدم
         if (spec.backdrop == Backdrop.FOREST) {
@@ -312,6 +314,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
                 "balloon" -> Props.balloon(p, x, st.horizon * (0.55f + 0.25f * p.rnd.nextFloat()), if (it.big) 0.9f else 0.6f, it.colour ?: 0xE0453A)
                 // الفراشات على الجانبين فوق العشب، لا خلف رأس الشخصية في الوسط
                 "butterfly" -> Props.butterfly(p, w * (if (k % 2 == 0) 0.08f + 0.27f * p.rnd.nextFloat() else 0.65f + 0.27f * p.rnd.nextFloat()), st.horizon * (0.55f + 0.35f * p.rnd.nextFloat()), if (it.big) 1.2f else 0.8f, it.colour ?: listOf(0xF29BB5, 0xF7A541, 0x8FB8F0, 0xB99BE6)[k % 4])
+                "airplane" -> Props.airplane(p, x, 62f + 30f * p.rnd.nextFloat(), if (it.big) 1.1f else 0.75f, it.colour ?: 0xF2F2F2)
                 "kite" -> Props.kite(p, x, st.horizon * (0.25f + 0.2f * p.rnd.nextFloat()), if (it.big) 1.3f else 0.9f, it.colour ?: 0xE0453A)
             }
         }
@@ -415,7 +418,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         "cat" to "قطة", "dog" to "كلب", "rabbit" to "أرنب", "bear" to "دب", "bird" to "طائر", "fish" to "سمكة", "boy" to "ولد", "girl" to "بنت", "adomi" to "أدومي",
         "house" to "بيت", "tree" to "شجرة", "pine" to "صنوبرة", "flower" to "زهرة", "car" to "سيارة", "castle" to "قلعة", "boat" to "قارب", "balloon" to "منطاد",
         "heart" to "قلب", "apple" to "تفاحة", "rock" to "صخرة", "bush" to "شجيرة", "fence" to "سياج", "rainbow" to "قوس قزح", "cactus" to "صبار", "pyramid" to "هرم",
-        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "butterfly" to "فراشة", "kite" to "طائرة ورقية", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف", "penguin" to "بطريق", "frog" to "ضفدع", "panda" to "باندا",
+        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "butterfly" to "فراشة", "kite" to "طائرة ورقية", "airplane" to "طائرة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف", "penguin" to "بطريق", "frog" to "ضفدع", "panda" to "باندا",
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
