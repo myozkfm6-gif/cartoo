@@ -28,6 +28,8 @@ object AdomiEngine {
     var activeTask by mutableStateOf<String?>(null); private set
     var studio: StudioLink? = null
     private var ready = false
+    /** أوامر حساسة تنتظر تأكيد المستخدم (محادثة، أوامر). */
+    private var pendingCmds: Pair<String, List<io.github.artcraftandroid.tooncraft.velro.tools.ToolCall>>? = null
 
     val messages: List<ChatMsg> get() = conversations.firstOrNull { it.id == activeId }?.messages ?: emptyList()
 
@@ -92,6 +94,11 @@ object AdomiEngine {
             addMsg(cid, ChatMsg(UUID.randomUUID().toString(), "assistant", if (err == null) "حفظتها بذاكرتي ✔" else "ما كدرت أحفظها: $err", System.currentTimeMillis(), 0, err != null))
             persist(); return
         }
+        pendingCmds?.let { (pc, calls) ->
+            pendingCmds = null
+            if (pc == cid && Regex("^(نعم|اي|ايه|أكد|اكد|موافق|تمام|نفذ|yes|ok)(\\s|$|[!.،,])").containsMatchIn(n)) { runTools(cid, calls, confirmed = true, intro = "نفّذت بعد تأكيدك:"); return }
+            if (pc == cid) addMsg(cid, ChatMsg(UUID.randomUUID().toString(), "assistant", "تمام، ألغيت الأوامر الحساسة ولم أنفذها.", System.currentTimeMillis()))
+        }
         val wantsStart = startDraw.containsMatchIn(n)
         val direct = directDraw.find(n)
         val subject = if (wantsStart) null else direct?.groupValues?.get(1)?.trim()
@@ -116,7 +123,8 @@ object AdomiEngine {
                 val pid = AdomiPrefs.providerId
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
                 val past = history(cid).dropLast(1) // آخر رسالة للمستخدم تُضاف بصورها أدناه
-                val msgs = listOf(AiMessage("system", systemPrompt())) + past + AiMessage("user", text, encoded)
+                val studioState = studio?.let { runCatching { AdomiTools.describe(it.vm) }.getOrDefault("") } ?: ""
+                val msgs = listOf(AiMessage("system", systemPrompt() + io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.prompt() + studioState)) + past + AiMessage("user", text, encoded)
                 val acc = StringBuilder()
                 var pending = false
                 val full = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty()) { piece ->
@@ -124,7 +132,23 @@ object AdomiEngine {
                     if (!pending) { pending = true; main.postDelayed({ pending = false; setText(cid, replyId, acc.toString()) }, 60) }
                 }
                 control.checkpoint()
-                withContext(Dispatchers.Main) { setText(cid, replyId, full) }
+                val parsed = io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.parse(full)
+                withContext(Dispatchers.Main) { setText(cid, replyId, parsed.text.ifBlank { if (parsed.calls.isEmpty()) full else "أنفّذ…" }) }
+                if (parsed.calls.isNotEmpty()) {
+                    val link = studio ?: throw AiException("استوديو الرسم غير جاهز لتنفيذ الأوامر.")
+                    val sensitive = AdomiTools.needsConfirm(parsed.calls)
+                    val results = AdomiTools.run(link.vm, parsed.calls - sensitive.toSet(), confirmed = false) { control.checkpoint() }
+                    val report = buildString {
+                        append(parsed.text)
+                        if (results.isNotEmpty()) { append("\n\n"); results.forEach { append(if (it.ok) "✔ " else "✘ ").append(it.note).append('\n') } }
+                        if (parsed.rejected.isNotEmpty()) append("\nأهملت ${parsed.rejected.size} أمراً غير معروف.")
+                        if (sensitive.isNotEmpty()) append("\n⚠ أوامر تحتاج تأكيدك: ${sensitive.joinToString("، ") { io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.spec(it.name)?.ar + " " + it.args.joinToString(" ") }}. اكتب «نعم» لتنفيذها أو أي شيء آخر لإلغائها.")
+                    }.trim()
+                    withContext(Dispatchers.Main) {
+                        if (sensitive.isNotEmpty()) pendingCmds = cid to sensitive
+                        setText(cid, replyId, report, error = results.isNotEmpty() && results.none { it.ok } && sensitive.isEmpty())
+                    }
+                }
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { setText(cid, replyId, messages.firstOrNull { it.id == replyId }?.text.orEmpty().ifBlank { "أوقفت الرد." }) }
@@ -139,6 +163,28 @@ object AdomiEngine {
             }
         }
         activeTask = taskId
+    }
+
+    private fun runTools(cid: String, calls: List<io.github.artcraftandroid.tooncraft.velro.tools.ToolCall>, confirmed: Boolean, intro: String) {
+        val link = studio ?: return
+        val id = UUID.randomUUID().toString()
+        addMsg(cid, ChatMsg(id, "assistant", "أنفّذ…", System.currentTimeMillis()))
+        busy = true
+        activeTask = TaskCenter.launch("tools", "أوامر أدومي") { control ->
+            try {
+                val results = AdomiTools.run(link.vm, calls, confirmed) { control.checkpoint() }
+                withContext(Dispatchers.Main) { setText(cid, id, intro + "\n" + results.joinToString("\n") { (if (it.ok) "✔ " else "✘ ") + it.note }) }
+                null
+            } catch (e: Throwable) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    ErrorCenter.record("أدومي", "فشل تنفيذ الأوامر", Severity.ERROR, e.message ?: "فشل", e)
+                    withContext(Dispatchers.Main) { setText(cid, id, "تعذر التنفيذ: ${e.message}", error = true) }
+                }
+                throw e
+            } finally {
+                withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { busy = false; activeTask = null; persist() }
+            }
+        }
     }
 
     private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
