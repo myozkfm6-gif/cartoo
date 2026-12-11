@@ -117,6 +117,19 @@ object AdomiEngine {
         return c.messages.filter { !it.error && it.text.isNotBlank() }.takeLast(upTo).map { AiMessage(it.role, it.text) }
     }
 
+    /** ردود قصيرة بلا مزود على التحية والشكر والسؤال عن أدومي. */
+    internal fun smallTalk(n: String): String? {
+        val w = n.split(Regex("\\s+")).filter { it.isNotBlank() }.toSet()
+        fun has(vararg k: String) = k.any { it in w || n.contains(it) && it.contains(' ') }
+        return when {
+            has("شكرا", "مشكور", "تسلم", "يسلمو", "thanks", "thank") -> "العفو! 🧡 إذا تريد رسمة ثانية اكتب «ارسم» واللي ببالك."
+            has("شلونك", "شلونج", "كيفك", "اخبارك", "how are you") -> "آني زين الحمد لله، وجاهز أرسم وياك! 🎨 شنو نرسم اليوم؟ مثلاً: ارسم قطة بحديقة وقت الغروب."
+            has("منو انت", "من انت", "شنو انت", "who are you") || (has("منو", "من") && has("انت")) -> "آني أدومي، مساعدك داخل استوديو ڤيلرو. أرسم مشاهد أنمي كاملة حتى بدون إنترنت، وأشرح قواعد الرسم والتحريك، وأتحكم بأدوات الاستوديو لما تربطني بمزود."
+            has("سلام", "السلام", "هلا", "هلو", "مرحبا", "اهلا", "hi", "hello", "hey", "صباح", "مساء") -> "هلا بيك! 👋 آني أدومي. أكدر أرسملك مشهد كامل، اكتب مثلاً: ارسم بنت ومظلة بالمطر، أو اسألني: كيف ارسم شعر؟"
+            else -> null
+        }
+    }
+
     private fun startChat(ctx: Context, cid: String, text: String, images: List<Uri>) {
         val replyId = UUID.randomUUID().toString()
         // بلا مزود: أدومي يجيب من معرفته الفنية، أو يرسم من مكتبته، بدل رسالة خطأ
@@ -126,7 +139,9 @@ object AdomiEngine {
             // سؤال عن الرسم ← معرفة؛ وصف مشهد بلا سؤال ← رسم
             val asks = Regex("(^|\\s)(كيف|شلون|شنو|ليش|لماذا|علمني|اشرح|نصيحه|نصائح|طريقه|how|what|why|tips|explain)(\\s|$)|[؟?]").containsMatchIn(Art.norm(text) + (if (text.contains('؟') || text.contains('?')) " ?" else ""))
             if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
-            val reply = if (topic != null) "📘 ${topic.title}\n\n${topic.body}\n\n(أجبتك من معرفتي الفنية بدون مزود. للمحادثة الحرة أضف مزوداً من إعدادات النموذج.)"
+            val small = smallTalk(Art.norm(text))
+            val reply = if (small != null && topic == null) small
+            else if (topic != null) "📘 ${topic.title}\n\n${topic.body}\n\n(أجبتك من معرفتي الفنية بدون مزود. للمحادثة الحرة أضف مزوداً من إعدادات النموذج.)"
             else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• اسألني عن الرسم: الوجه، الشعر، الجسم، الملابس، الحيوانات، الألوان والإضاءة، الخلفيات، التكوين، الحركة، مزامنة الفم، الخطوط، وطريقة استعمال أدوات الاستوديو.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
             addMsg(cid, ChatMsg(replyId, "assistant", reply, System.currentTimeMillis()))
             persist(); return
