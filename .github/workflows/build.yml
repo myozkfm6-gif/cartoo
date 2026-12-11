@@ -1,21 +1,61 @@
-name: Build VELRO APK from zip
+name: VELRO build and tests
+
+# Builds VELRO STUDIO from the source in this repository (no zip), runs the Rust and Kotlin tests
+# and keeps the APK as the run's artifact. Runs on pushes to main and claude/** branches, and by hand.
 on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["docs/**", "reference/**", "**/*.md"]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
+  CARGO_TERM_COLOR: always
   RUST_VERSION: "1.99.0"
   NDK_VERSION: "29.0.14206865"
+
 jobs:
-  build:
+  rust:
+    name: Rust tests (workspace)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip newest project zip
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+      # the desktop's sound (cpal) links ALSA
+      - name: ALSA headers
         run: |
-          zip="$(ls velro-studio-*.zip | sort -V | tail -n1)"
-          echo "building from $zip"
-          unzip -q "$zip"
-          ls
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libasound2-dev >/dev/null
+      - name: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast 2>&1 | tee rust-tests.log
+        shell: bash -o pipefail {0}
+      - name: Test summary
+        if: always()
+        run: grep -E "^test result|FAILED|panicked" rust-tests.log | tee rust-tests-summary.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rust-test-logs
+          path: |
+            rust-tests.log
+            rust-tests-summary.txt
+
+  android:
+    name: Android (unit tests, APK)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,10 +63,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: velro-studio
       - name: cargo-ndk
         run: cargo install cargo-ndk --version "^4" --locked
       - name: Android NDK
@@ -34,10 +72,36 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Release APK (arm64)
-        working-directory: velro-studio/android
-        run: ./gradlew --no-daemon :app:assembleRelease -Ptooncraft.abis=arm64-v8a -Ptooncraft.buildNumber=$((200 + GITHUB_RUN_NUMBER))
+      # The version code must keep rising over earlier APKs; the old zip workflow used 200 + run.
+      - name: Build number
+        run: echo "BUILD_NUMBER=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Kotlin unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Ptooncraft.abis=x86_64 -Ptooncraft.buildNumber=$BUILD_NUMBER
+      - name: Release APK (arm64, signed with the VELRO debug key)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleRelease -Ptooncraft.abis=arm64-v8a -Ptooncraft.buildNumber=$BUILD_NUMBER
+      - name: 16 KB pages and signature
+        run: |
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/zipalign" -c -P 16 -v 4 "$apk" > /dev/null
+          "$tools/apksigner" verify --print-certs "$apk" | head -3
+          readelf="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          dir=$(mktemp -d)
+          unzip -q "$apk" 'lib/*' -d "$dir"
+          for so in "$dir"/lib/*/*.so; do
+            for align in $("$readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
+              if [ $((align)) -lt 16384 ]; then echo "$so: a segment aligned to $align"; exit 1; fi
+            done
+          done
+          echo "every library's segments are aligned to 16 KB"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kotlin-test-reports
+          path: android/app/build/reports/tests/
       - uses: actions/upload-artifact@v4
         with:
           name: velro-apk
-          path: velro-studio/android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/release/*.apk

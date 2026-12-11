@@ -156,6 +156,18 @@ android {
     }
 
     signingConfigs {
+        // VELRO: a fixed, public DEBUG key for test builds (android/velro-debug.keystore, the
+        // standard debug passwords), so each CI APK installs over the one before instead of each
+        // runner's random debug key forcing an uninstall. Not a release key: never use it to publish.
+        getByName("debug") {
+            val shared = rootProject.file("velro-debug.keystore")
+            if (shared.isFile) {
+                storeFile = shared
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
