@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "note": "كتالوج النماذج الصغيرة المناسبة للهواتف ذات 4GB رام. أضف نماذج جديدة هنا دون تعديل الكود. الحقول: id, name, repo, kind (text|vision), category (light|medium|large), minRamGb (تقدير), description.",
+  "models": [
+    {
+      "id": "qwen2.5-0.5b-text",
+      "name": "Qwen2.5 0.5B (محادثة)",
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+      "kind": "text",
+      "category": "light",
+      "minRamGb": 1.5,
+      "description": "نموذج محادثة صغير جداً يدعم العربية، مناسب كبداية على الهاتف.",
+      "license": "Apache-2.0",
+      "languages": "متعدد اللغات ويشمل العربية (جودة العربية محدودة بسبب صغر الحجم)"
+    },
+    {
+      "id": "qwen2.5-1.5b-text",
+      "name": "Qwen2.5 1.5B (محادثة)",
+      "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "kind": "text",
+      "category": "light",
+      "minRamGb": 3,
+      "description": "نموذج محادثة أقوى قليلاً ويدعم العربية، يحتاج ذاكرة أكبر.",
+      "license": "Apache-2.0",
+      "languages": "متعدد اللغات ويشمل العربية"
+    },
+    {
+      "id": "smolvlm-256m",
+      "name": "SmolVLM 256M (رؤية)",
+      "repo": "ggml-org/SmolVLM-256M-Instruct-GGUF",
+      "kind": "vision",
+      "category": "light",
+      "minRamGb": 1.5,
+      "description": "أصغر نموذج رؤية: يفهم الصور بشكل أساسي وبذاكرة قليلة.",
+      "license": "Apache-2.0",
+      "languages": "الإنجليزية أساساً"
+    },
+    {
+      "id": "smolvlm-500m",
+      "name": "SmolVLM 500M (رؤية)",
+      "repo": "ggml-org/SmolVLM-500M-Instruct-GGUF",
+      "kind": "vision",
+      "category": "light",
+      "minRamGb": 2,
+      "description": "نموذج رؤية صغير بتوازن أفضل بين الفهم والذاكرة.",
+      "license": "Apache-2.0",
+      "languages": "الإنجليزية أساساً"
+    }
+  ]
+}

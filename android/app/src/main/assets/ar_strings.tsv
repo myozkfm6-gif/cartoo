@@ -1,0 +1,698 @@
+Actions	الإجراءات
+Add	إضافة
+Add Animation Layer	إضافة طبقة تحريك
+Add Audio	إضافة صوت
+Add Bones Tool	أداة إضافة العظام
+Add Drawing	إضافة رسمة
+Add Drawing Layer	إضافة طبقة رسم
+Add Mesh Tool	أداة إضافة الشبكة
+Add Pose	إضافة وضعية
+Add Shape	إضافة شكل
+Adjust With Speed	الضبط حسب السرعة
+Again	مرة أخرى
+Airbrushes	فرش الرش
+Alignment	المحاذاة
+All Directions	كل الاتجاهات
+All Layers	كل الطبقات
+All Scenes	كل المشاهد
+Allow Overshoot	السماح بالتجاوز
+Alpha	الشفافية
+Always Enabled	مفعّل دائماً
+Always Rasterize	تحويل إلى بكسل دائماً
+Always Visible	ظاهر دائماً
+Amount	الكمية
+Animation Clips	مقاطع التحريك
+Animation Layer	طبقة تحريك
+Animation Mode	وضع التحريك
+Anti-Aliasing	تنعيم الحواف
+Anti-Aliasing Mode	وضع تنعيم الحواف
+Anti-Aliasing Quality	جودة تنعيم الحواف
+App	التطبيق
+Appearance	المظهر
+Apply	تطبيق
+Apply Crop	تطبيق القص
+Apply to	تطبيق على
+Archive	أرشيف
+Arm	ذراع
+Art	فن
+Asymmetric	غير متماثل
+Attack	البداية
+Audio	الصوت
+Audio Clip	مقطع صوتي
+Audio Clips	مقاطع صوتية
+Audio Recording	تسجيل صوتي
+Auto Fill	تعبئة تلقائية
+Automatic	تلقائي
+Automatically Add Keyframes	إضافة الإطارات المفتاحية تلقائياً
+Back	رجوع
+Background	الخلفية
+Background Layer	طبقة الخلفية
+Backing Up	جارٍ النسخ الاحتياطي
+Backspace	مسح للخلف
+Backup	نسخة احتياطية
+Backup Failed	فشل النسخ الاحتياطي
+Backup Now	انسخ احتياطياً الآن
+Backup now	انسخ احتياطياً الآن
+Backup Time	وقت النسخ الاحتياطي
+Bad	سيئ
+Ball	كرة
+Basic	أساسي
+Beat	إيقاع
+Best (Slowest)	الأفضل (الأبطأ)
+Bevel	حافة مائلة
+Big	كبير
+Bilinear	ثنائي الخطية
+Bind to Bone	ربط بعظمة
+Bind Animation Layer to Bone	ربط طبقة التحريك بعظمة
+Bind Drawing Layer to Bone	ربط طبقة الرسم بعظمة
+Bit Depth	عمق البت
+Bleed	النزف
+Blend Mode	وضع الدمج
+Blue	أزرق
+Blur	تمويه
+Blur Radius	نصف قطر التمويه
+Bold	عريض
+Bone	عظمة
+Bone Binding	ربط العظام
+Bone Order	ترتيب العظام
+Bones	العظام
+Boomerang	ذهاب وإياب
+Bottom	أسفل
+Bouncing Ball	الكرة المرتدة
+Brightness	السطوع
+Brush	فرشاة
+Brush Mode	وضع الفرشاة
+Brush Pen	قلم فرشاة
+Cache Usage	استخدام الذاكرة المؤقتة
+Camera	الكاميرا
+Camera Layer	طبقة الكاميرا
+Cancel	إلغاء
+Cap Style	شكل الطرف
+Center	وسط
+Charcoal	فحم
+Clean Up Project Storage	تنظيف تخزين المشروع
+Cleaning Up	جارٍ التنظيف
+Clear	مسح
+Clear Cache	مسح الذاكرة المؤقتة
+Clip	مقطع
+Clip Renamed	أُعيدت تسمية المقطع
+Clockwise	مع عقارب الساعة
+Close	إغلاق
+Close Gaps	سد الفجوات
+Close Menu	إغلاق القائمة
+Close Path	إغلاق المسار
+Codec	الترميز
+Collapse X and Y	طيّ X وY
+Color	اللون
+Color Dynamics	ديناميكية اللون
+Color Picker	منتقي الألوان
+Colour	اللون
+Complexity	التعقيد
+Constraints	القيود
+Continuous	مستمر
+Contrast	التباين
+Control Points	نقاط التحكم
+Copy	نسخ
+Copy & Paste	نسخ ولصق
+Copy Animation Layer	نسخ طبقة التحريك
+Corner	زاوية
+Corner Radius	استدارة الزاوية
+Corrupted Project	مشروع تالف
+Count	العدد
+Crayon	شمع ملوّن
+Create Animation Clip	إنشاء مقطع تحريك
+Create Mask	إنشاء قناع
+Create Selection	إنشاء تحديد
+Create Symbol	إنشاء رمز
+Create Vector Group	إنشاء مجموعة متجهة
+Create Vector Layer	إنشاء طبقة متجهة
+Create	إنشاء
+Crop	قص
+Current Clip	المقطع الحالي
+Current Frame	الإطار الحالي
+Custom	مخصص
+Cut	قص
+Dark	داكن
+Darken	تعتيم
+Decrease Brush Size	تصغير حجم الفرشاة
+Decrease Brush Strength	إنقاص قوة الفرشاة
+Default Size	الحجم الافتراضي
+Delay	التأخير
+Delete	حذف
+Delete Animation Layer	حذف طبقة التحريك
+Delete Drawing Layer	حذف طبقة الرسم
+Delete Keyframes	حذف الإطارات المفتاحية
+Delete Marker	حذف العلامة
+Delete the Selected Projects?	حذف المشاريع المحددة؟
+Delete the Selected Textures?	حذف الأنسجة المحددة؟
+Deleted	تم الحذف
+Depth	العمق
+Deselect	إلغاء التحديد
+Disable	تعطيل
+Disable Onion Skin	تعطيل قشرة البصل
+Disconnected	غير متصل
+Discard	تجاهل
+Dithering	التنقيط
+Do Nothing	لا شيء
+Done	تم
+Downscale	تصغير الدقة
+Draw Behind	الرسم خلف
+Drawing Assist	مساعد الرسم
+Drawing Guides	موجّهات الرسم
+Drawings	الرسومات
+Drop Shadow	ظل ساقط
+Dual Brush	فرشاة مزدوجة
+Duplicate	تكرار
+Duplicate Drawing	تكرار الرسمة
+Ease In	تباطؤ عند البداية
+Ease In Out	تباطؤ عند البداية والنهاية
+Ease Out	تباطؤ عند النهاية
+Easing	التسهيل
+Edit	تعديل
+Edit Bone Binding	تعديل ربط العظام
+Edit Bone Hierarchy	تعديل تسلسل العظام
+Edit Bones	تعديل العظام
+Edit Clip	تعديل المقطع
+Edit Guides	تعديل الموجّهات
+Edit Layer Contents	تعديل محتوى الطبقة
+Effect	تأثير
+Effect Order	ترتيب التأثيرات
+Effects	التأثيرات
+Ellipse	إهليلج
+Empty	فارغ
+Enable	تفعيل
+Enable Guides	تفعيل الموجّهات
+Enable Onion Skin	تفعيل قشرة البصل
+Enable Ruler	تفعيل المسطرة
+Enabled	مفعّل
+End Loop	نهاية التكرار
+End Trim	نهاية القص
+Enter	إدخال
+Enter Group	دخول المجموعة
+Eraser	ممحاة
+Eraser Tool	أداة الممحاة
+Erasing	جارٍ المسح
+Escape	هروب
+Expand	توسيع
+Export	تصدير
+Export Type	نوع التصدير
+Exporting	جارٍ التصدير
+Extend Drawing	تمديد الرسمة
+Extend to End	تمديد حتى النهاية
+Eye	عين
+Fall-Off	التلاشي
+Feathering	التدرج الحافّي
+File	ملف
+File Type	نوع الملف
+Fill	تعبئة
+Fill Color	لون التعبئة
+Fills	تعبئات
+Film	فيلم
+Filter	مرشّح
+Filters	مرشّحات
+Fine Liner	قلم رفيع
+Finger Drawing	الرسم بالإصبع
+First	الأول
+First Frame	الإطار الأول
+Flat	مسطح
+Flip	قلب
+Flip Canvas Horizontally	قلب اللوحة أفقياً
+Flip Canvas Vertically	قلب اللوحة عمودياً
+Flip X	قلب أفقي
+Flip Y	قلب عمودي
+Flow	التدفق
+Focus	التركيز
+Folder	مجلد
+Font	الخط
+Font Size	حجم الخط
+Fonts	الخطوط
+Frame	إطار
+Frame Rate	معدل الإطارات
+Frame Timeline	الخط الزمني للإطارات
+Frames	الإطارات
+Frames Per Second	إطار في الثانية
+Freeform	حر الشكل
+Freehand	رسم حر
+Fullscreen Mode	وضع ملء الشاشة
+General	عام
+Gestures	الإيماءات
+Go to Frame	اذهب إلى الإطار
+Gradation Tilt Control	تحكم الميل بالتدرج
+Grain	الحبيبات
+Green	أخضر
+Greys	رمادي
+Group	مجموعة
+Group Layer	طبقة مجموعة
+Guide	موجّه
+Guides	الموجّهات
+Half	نصف
+Halftone	نصف تدرج
+Hand	يد
+Handbook	الدليل
+Hard Round	دائرية صلبة
+Head	رأس
+Heavy	ثقيل
+Height	الارتفاع
+Help	مساعدة
+Hidden	مخفي
+Hide	إخفاء
+Hide Mask	إخفاء القناع
+High	عالٍ
+History	السجل
+Hue	تدرج اللون
+Hue Jitter	اهتزاز تدرج اللون
+IK Target	هدف IK
+Ignore	تجاهل
+Image	صورة
+Image Sequence	تسلسل صور
+Import	استيراد
+Import Failed	فشل الاستيراد
+Import Image	استيراد صورة
+Import from Files	استيراد من الملفات
+Import from Photos	استيراد من الصور
+Importing	جارٍ الاستيراد
+Importing PSD	جارٍ استيراد PSD
+Importing Video Clip	جارٍ استيراد مقطع فيديو
+Include Audio	تضمين الصوت
+Include Transparency	تضمين الشفافية
+Increase Brush Size	تكبير حجم الفرشاة
+Increase Brush Strength	زيادة قوة الفرشاة
+Info	معلومات
+Ink	حبر
+Inking	التحبير
+Insert	إدراج
+Inside	داخل
+Intensity	الشدة
+Invert	عكس
+Invert Mask	عكس القناع
+Inverted	معكوس
+Jitter	اهتزاز
+Join Style	شكل الوصل
+Keep Aspect Ratio	الحفاظ على النسبة
+Key Color	لون المفتاح
+Keyboard	لوحة المفاتيح
+Keyframes	الإطارات المفتاحية
+Keys	المفاتيح
+Lasso Fill	تعبئة بالحبل
+Last Frame	الإطار الأخير
+Later	لاحقاً
+Layer	طبقة
+Layer Cleared	تم مسح الطبقة
+Layer Deleted	تم حذف الطبقة
+Layer Duplicated	تم تكرار الطبقة
+Layer Renamed	أُعيدت تسمية الطبقة
+Layer Styles	أنماط الطبقة
+Layers	الطبقات
+Layers panel	لوحة الطبقات
+Layout	التخطيط
+Leave Without Saving	مغادرة بدون حفظ
+Left	يسار
+Left Handed	للأعسر
+Legacy	قديم
+Letter Spacing	تباعد الحروف
+Library	المكتبة
+Licenses	التراخيص
+Light	فاتح
+Line Cap	طرف الخط
+Line Join	وصل الخط
+Line Spacing	تباعد الأسطر
+Liquify	تسييل
+Load	تحميل
+Lock	قفل
+Lock Transparency	قفل الشفافية
+Locked	مقفل
+Long	طويل
+Loop	تكرار
+Loop Drawings	تكرار الرسومات
+Loop Mode	وضع التكرار
+Low	منخفض
+Lower	أسفل
+Manually Close Selections	إغلاق التحديدات يدوياً
+Marker	علامة
+Markers	العلامات
+Mask	قناع
+Max	الأقصى
+Max Opacity	أقصى عتامة
+Max Size	أقصى حجم
+Medium	متوسط
+Memory	الذاكرة
+Menu	القائمة
+Merge All Visible	دمج كل الظاهر
+Merge Down	دمج للأسفل
+Merged Down	تم الدمج للأسفل
+Mesh	شبكة
+Middle	وسط
+Min	الأدنى
+Min Opacity	أدنى عتامة
+Min Size	أدنى حجم
+Minimum Smoothing	أدنى تنعيم
+Miter	زاوية حادة
+Mode	الوضع
+More on the Project's Page	المزيد في صفحة المشروع
+Move to Back	إرسال للخلف
+Move to Front	إحضار للأمام
+Movement	الحركة
+Movies	أفلام
+Multiply	ضرب
+Mute	كتم
+Muted	مكتوم
+Name	الاسم
+Nearest	الأقرب
+New	جديد
+New Brush	فرشاة جديدة
+New Camera	كاميرا جديدة
+New Clip	مقطع جديد
+New Collection	مجموعة جديدة
+New Drawing	رسمة جديدة
+New Effect	تأثير جديد
+New Folder	مجلد جديد
+New Group	مجموعة جديدة
+New Layer	طبقة جديدة
+New Palette	لوحة ألوان جديدة
+New Row	صف جديد
+New Scene	مشهد جديد
+New Text Layer	طبقة نص جديدة
+New Transform Layer	طبقة تحويل جديدة
+New Vector Group	مجموعة متجهة جديدة
+New Vector Layer	طبقة متجهة جديدة
+Newer	الأحدث
+Next	التالي
+Next Drawing	الرسمة التالية
+Next Frame	الإطار التالي
+No Backup Found	لا توجد نسخة احتياطية
+Noise	ضجيج
+None	لا شيء
+Normal	عادي
+Notes	ملاحظات
+Offset	الإزاحة
+Offset X	الإزاحة X
+Offset Y	الإزاحة Y
+Older	الأقدم
+Onion Skin	قشرة البصل
+Opacity	العتامة
+Open Path	مسار مفتوح
+Opening	جارٍ الفتح
+Order	الترتيب
+Other	أخرى
+Outer	خارجي
+Outside	خارج
+Overview	نظرة عامة
+Paint	رسم
+Painting	التلوين
+Palette	لوحة الألوان
+Palettes	لوحات الألوان
+Panels	اللوحات
+Paper	ورق
+Parallax	المنظور المتحرك
+Parenting	الأبوّة
+Paste	لصق
+Paste Above	لصق بالأعلى
+Path	مسار
+Path Colour	لون المسار
+Path Edit	تعديل المسار
+Path Layer	طبقة مسار
+Path Mode	وضع المسار
+Pen	قلم
+Pencil	قلم رصاص
+Pens	أقلام
+Perspective	منظور
+Picture	صورة
+Pictures	صور
+Pipette	قطّارة
+Pivot X	محور X
+Pivot Y	محور Y
+Pixel	بكسل
+Pixel Layer	طبقة بكسل
+Pixels	بكسلات
+Plain	عادي
+Play	تشغيل
+Play / Pause	تشغيل / إيقاف
+Plugin	إضافة
+Plugins	الإضافات
+Position	الموضع
+Position X	الموضع X
+Position Y	الموضع Y
+Pressure Control	التحكم بالضغط
+Pressure Curve	منحنى الضغط
+Previews	المعاينات
+Previous Drawing	الرسمة السابقة
+Previous Frame	الإطار السابق
+Primary	أساسي
+Privacy Policy	سياسة الخصوصية
+Project	المشروع
+Project Actions	إجراءات المشروع
+Project Info	معلومات المشروع
+Projects	المشاريع
+Properties	الخصائص
+Quality	الجودة
+Quick Guide	دليل سريع
+Quick Guides	أدلة سريعة
+Random Base Rotation	دوران أساسي عشوائي
+Range	النطاق
+Rasterize	تحويل إلى بكسل
+Rasterize Effects	تحويل التأثيرات إلى بكسل
+Rasterize Text	تحويل النص إلى بكسل
+Rasterized	تم التحويل إلى بكسل
+Recent	الأحدث
+Record	تسجيل
+Rectangle	مستطيل
+Red	أحمر
+Redo	إعادة
+Redone	تمت الإعادة
+Regular	عادي
+Remove Guide	إزالة الموجّه
+Rename	إعادة تسمية
+Renamed	أُعيدت التسمية
+Report an Issue	الإبلاغ عن مشكلة
+Resampling	إعادة التحليل
+Reset	إعادة ضبط
+Reset All Quick Guides	إعادة ضبط كل الأدلة السريعة
+Reset All Shortcuts	إعادة ضبط كل الاختصارات
+Reset Bone Binding	إعادة ضبط ربط العظام
+Reset End	إعادة ضبط النهاية
+Reset Start	إعادة ضبط البداية
+Reset Transform	إعادة ضبط التحويل
+Reset this brush?	إعادة ضبط هذه الفرشاة؟
+Resolution	الدقة
+Resources	الموارد
+Restore from Backup	استعادة من نسخة احتياطية
+Reverse Drawings	عكس ترتيب الرسومات
+Rigging	تركيب الهيكل
+Right	يمين
+Rotation	الدوران
+Rotation Limits	حدود الدوران
+Rotational Symmetry	تماثل دوراني
+Round	مستدير
+Rounded	مدوّر
+Ruler	المسطرة
+Saturation	التشبّع
+Save	حفظ
+Save to Folder	حفظ في مجلد
+Save to Gallery	حفظ في المعرض
+Saved	تم الحفظ
+Saving…	جارٍ الحفظ…
+Scale	القياس
+Scale X	القياس X
+Scale Y	القياس Y
+Scatter	التبعثر
+Scene	مشهد
+Scenes	المشاهد
+Secondary	ثانوي
+Select All	تحديد الكل
+Select All Layers	تحديد كل الطبقات
+Select Multiple	تحديد متعدد
+Selected Color	اللون المحدد
+Selected Layer	الطبقة المحددة
+Selection	التحديد
+Selection Tool	أداة التحديد
+Separate	فصل
+Separate Layers	فصل الطبقات
+Set Marker	وضع علامة
+Set as Current	تعيين كحالي
+Set as Default	تعيين كافتراضي
+Set as Guide	تعيين كموجّه
+Settings	الإعدادات
+Shadow	ظل
+Shape	شكل
+Shape Assist	مساعد الأشكال
+Share	مشاركة
+Share Log	مشاركة السجل
+Sharpness	الحدة
+Show	إظهار
+Show All Properties	إظهار كل الخصائص
+Show Mask	إظهار القناع
+Show Motion Path	إظهار مسار الحركة
+Single Frame	إطار واحد
+Single Image	صورة واحدة
+Size	الحجم
+Sketch	تخطيط
+Sketching	التخطيط
+Skin	بشرة
+Sky	سماء
+Smart	ذكي
+Smooth	سلس
+Smoothing	التنعيم
+Smudge	تمويه باللمس
+Smudging	جارٍ التمويه
+Soft	ناعم
+Soft Round	دائرية ناعمة
+Sound Added	أُضيف الصوت
+Sound Offset	إزاحة الصوت
+Source	المصدر
+Space	مسافة
+Spacing	التباعد
+Speed	السرعة
+Speed Control	التحكم بالسرعة
+Split Drawing	تقسيم الرسمة
+Square	مربع
+Stamps	أختام
+Standard	قياسي
+Stars	نجوم
+Start Loop	بداية التكرار
+Start Trim	بداية القص
+Storage Usage	استخدام التخزين
+Strength	القوة
+Stroke	ضربة
+Stroke Color	لون الخط
+Stroke Width	سمك الخط
+Style	النمط
+Support	الدعم
+Swipe Sensitivity	حساسية السحب
+Symbol	رمز
+Symbol Created	تم إنشاء الرمز
+Symbol Layer	طبقة رمز
+Symmetric	متماثل
+Symmetry Mode	وضع التماثل
+Target	الهدف
+Terms of Service	شروط الخدمة
+Test	اختبار
+Text	نص
+Text Alignment	محاذاة النص
+Text Colour	لون النص
+Text Layer	طبقة نص
+Text Style	نمط النص
+Texture	نسيج
+Textures	أنسجة
+Theme	السمة
+Threshold	العتبة
+Thumbnail	صورة مصغرة
+Tilt Control	التحكم بالميل
+Time	الوقت
+Timeline	الخط الزمني
+Timing	التوقيت
+Tip	الرأس
+Title	العنوان
+Tools	الأدوات
+Top	أعلى
+Transform	تحويل
+Transform Layer	طبقة تحويل
+Transform Reset	إعادة ضبط التحويل
+Transparency Lock	قفل الشفافية
+Transparency Threshold	عتبة الشفافية
+Trim	قص
+Type	النوع
+Typeface	نوع الخط
+Undo	تراجع
+Undone	تم التراجع
+Unbind from Bone	فك الربط عن العظمة
+Unknown	غير معروف
+Unlock	فتح القفل
+Unlock Transparency	فتح قفل الشفافية
+Unnamed	بدون اسم
+Values	القيم
+Vector	متجه
+Vector Fill	تعبئة متجهة
+Vector Group	مجموعة متجهة
+Vector Layer	طبقة متجهة
+Vector Pen	قلم متجه
+Vector Smoothing	تنعيم المتجهات
+Vector Stroke	ضربة متجهة
+Vectors	متجهات
+Video	فيديو
+Video Timeline	الخط الزمني للفيديو
+Videos	فيديوهات
+View	عرض
+Visibility	الظهور
+Volume	مستوى الصوت
+Warp	تشويه
+Warp Effect	تأثير التشويه
+Watercolors	ألوان مائية
+Wet Mix	مزج رطب
+Wetness	الرطوبة
+Wheel	عجلة
+Whole Frame	الإطار كاملاً
+Wide	عريض
+Width	العرض
+Yes	نعم
+Your work stays with you.	عملك يبقى معك.
+Zoom In	تكبير
+Zoom Out	تصغير
+Zoom To Fit	ملاءمة الشاشة
+Select	تحديد
+Done	تم
+Cancel	إلغاء
+New Project	مشروع جديد
+Name your project	سمِّ مشروعك
+Interface Size	حجم الواجهة
+Unlock	فتح القفل
+Not Saved Anywhere	غير محفوظ في أي مكان
+Backup Reminders Enabled	تذكيرات النسخ الاحتياطي مفعّلة
+Show a Background Grid	إظهار شبكة الخلفية
+Checker Pattern in Thumbnails	نمط الشطرنج في الصور المصغّرة
+Two Finger Tap to Undo	النقر بإصبعين للتراجع
+Three Finger Tap to Redo	النقر بثلاث أصابع للإعادة
+Rotate the Canvas With Two Fingers	تدوير اللوحة بإصبعين
+Pinch Quickly to Refocus the Canvas	قرص سريع لإعادة تركيز اللوحة
+Finger Drawing	الرسم بالإصبع
+The Backup Couldn't Be Restored	تعذّرت استعادة النسخة الاحتياطية
+The Project Couldn't Be Saved	تعذّر حفظ المشروع
+The Canvas Can't Be Shown	تعذّر عرض اللوحة
+There's nothing to export.	لا يوجد ما يمكن تصديره.
+The export was called off.	أُلغي التصدير.
+Please send this log file with your report:	أرسل ملف السجل هذا مع بلاغك:
+Thank you for using ToonCraft.	شكراً لاستخدامك ToonCraft.
+Report an Issue Online	الإبلاغ عن مشكلة عبر الإنترنت
+Leave a Review	اترك تقييماً
+Something Not Working?	شيء لا يعمل؟
+Window Too Small	النافذة صغيرة جداً
+Make the window larger to leave fullscreen.	كبّر النافذة لمغادرة ملء الشاشة.
+Not enough memory to show every picture	لا توجد ذاكرة كافية لعرض كل الصور
+Delete the Selected Projects?	حذف المشاريع المحددة؟
+Your project is safe	مشروعك بأمان
+Restore from Backup	استعادة من نسخة احتياطية
+Project Backed Up	تم نسخ المشروع احتياطياً
+Project Cleanup	تنظيف المشروع
+Number of Backups to Keep	عدد النسخ الاحتياطية المحفوظة
+Drag in Text Tool	السحب في أداة النص
+Hello	مرحباً
+Copy of mine	نسخة مني
+Mine	نسختي
+Theirs	نسختهم
+Unnamed Copy	نسخة بدون اسم
+Import Mode	وضع الاستيراد
+Convert Vector Groups	تحويل المجموعات المتجهة
+Smart Recolor	إعادة تلوين ذكية
+Edit Transform Hierarchy	تعديل تسلسل التحويل
+Show Symbol Context in Editor Background	إظهار سياق الرمز في خلفية المحرر
+Select Layers on the Canvas	تحديد الطبقات على اللوحة
+Quick Layer Delete Button	زر الحذف السريع للطبقة
+Flip Through Drawings Instead Of Frames	التقليب بين الرسومات بدل الإطارات
+Always Add a Keyframe on the First Frame	إضافة إطار مفتاحي دائماً في الإطار الأول
+Always Export Animation Layers As Groups	تصدير طبقات التحريك كمجموعات دائماً
+Default Drawing Length (in Frames)	الطول الافتراضي للرسمة (بالإطارات)
+Start Frame of New Drawings	إطار بداية الرسومات الجديدة
+Show Keyframes for	إظهار الإطارات المفتاحية لـ
+Only Show Properties with Keyframes	إظهار الخصائص ذات الإطارات المفتاحية فقط
+Play Audio While Scrubbing the Timeline	تشغيل الصوت أثناء تمرير الخط الزمني
+Follow the Camera Layer During Playback	اتباع طبقة الكاميرا أثناء التشغيل
+Reset the Frame After Pausing Playback	إعادة الإطار بعد إيقاف التشغيل
+Long Press for Pipette (With Finger)	ضغطة مطوّلة للقطّارة (بالإصبع)
+Long Press for Pipette (With Pencil)	ضغطة مطوّلة للقطّارة (بالقلم)
+Switch to the Eraser and Back	التبديل إلى الممحاة والعودة
+Switch to the Tool Used Before	التبديل إلى الأداة السابقة
+Quick Selection with Second Button Tap	تحديد سريع بالنقر على الزر الثاني
+Cursor Hover Preview	معاينة المؤشر عند التحويم
+Gamma-Correct Blending	دمج مصحّح بغاما
+Infinite Background	خلفية لا نهائية
+Pixel Perfect	بكسل مثالي
+Show the Color Picker	إظهار منتقي الألوان
