@@ -59,7 +59,7 @@ done_line=""
 for i in $(seq 1 120); do
   sleep 5
   alive || { echo "the app closed while Adomi was drawing"; adb logcat -d > smoke/logcat.txt; exit 1; }
-  done_line=$(adb logcat -d -s VELRO:I VELRO:W | grep -E "art (done|failed)" | tail -1)
+  done_line=$(adb logcat -d -s VELRO:I | grep -E "art (done|failed)" | tail -1)
   [ -n "$done_line" ] && break
 done
 shot 13-adomi-drawing
