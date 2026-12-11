@@ -251,9 +251,11 @@ object AdomiEngine {
                 val online = AdomiPrefs.hasProvider()
                 val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
                 val userText = subject ?: history(cid, 10).filter { it.role == "user" }.takeLast(4).joinToString(" ") { it.text }
+                // كل طلب يُرسم بترتيب مختلف قليلاً (أماكن العناصر، والحيوان المختار لكلمة «حيوان»)، فإعادة الطلب تعطي رسماً جديداً
+                val variety = userText.hashCode() * 31 + (System.currentTimeMillis() / 1000L).toInt()
                 // 1) مكتبة أدومي الذاتية أولاً: سريعة، لا تحتاج إنترنت، ولا تنكسر خطتها
                 var spec: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? =
-                    if (images.isEmpty() && Art.understands(userText)) Art.parse(userText) else null
+                    if (images.isEmpty() && Art.understands(userText)) Art.parse(userText, variety) else null
                 var request = subject ?: ""
                 if (spec == null && online) {
                     val encoded = images.map { ImageUtil.toDataUri(app, it) }
@@ -276,7 +278,7 @@ object AdomiEngine {
                         ?: Art.parse(request).takeIf { Art.understands(request) }
                 }
                 control.checkpoint()
-                if (spec == null && !online) spec = Art.parse(userText)
+                if (spec == null && !online) spec = Art.parse(userText, variety)
                 withContext(Dispatchers.Main) {
                     setText(cid, stateId, if (spec != null) "أرسم «${Art.describe(spec!!)}» بالاستوديو الآن…" else "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")
                     link.showStudio()
@@ -308,7 +310,7 @@ object AdomiEngine {
                     }
                 } catch (e: io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure) {
                     ErrorCenter.op("فشل المخطط الحر، أرسم من المكتبة الذاتية: ${e.message}")
-                    val fb = Art.parse("$userText $request")
+                    val fb = Art.parse("$userText $request", variety)
                     withContext(Dispatchers.Main) { setText(cid, stateId, "النموذج ما رجّع خطة صالحة، فأرسم «${Art.describe(fb)}» من مكتبتي الذاتية…") }
                     val rr = DrawingBridge.runArt(link.vm, fb, lineSize, control) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
                     withContext(Dispatchers.Main) { setText(cid, stateId, "النموذج ما رجّع خطة صالحة (${e.message})، فرسمت «${rr.title}» من مكتبتي الذاتية: ${rr.strokesDrawn} خطاً و${rr.fillsDone} تلويناً.") }
