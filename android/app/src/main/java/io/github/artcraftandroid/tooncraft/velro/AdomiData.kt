@@ -81,6 +81,20 @@ object AdomiPrefs {
         get() = sp.getInt("section", 0)
         set(v) = sp.edit().putInt("section", v).apply()
 
+    /** الاتجاه البصري: 0 ليل ڤيلرو، 1 جرافيت دافئ، 2 كريمي، 3 حسب النظام. */
+    var theme: Int
+        get() = sp.getInt("theme", 0)
+        set(v) = sp.edit().putInt("theme", v).apply()
+
+    var haptics: Boolean
+        get() = sp.getBoolean("haptics", true)
+        set(v) = sp.edit().putBoolean("haptics", v).apply()
+
+    /** أقسام شريط التنقل بالترتيب، مفصولة بفواصل (يخصصها المستخدم). */
+    var navOrder: String
+        get() = sp.getString("nav", "") ?: ""
+        set(v) = sp.edit().putString("nav", v).apply()
+
     var temperature: Float
         get() = sp.getFloat("temp", 0.7f)
         set(v) = sp.edit().putFloat("temp", v).apply()

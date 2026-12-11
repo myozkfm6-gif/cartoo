@@ -341,6 +341,7 @@ fun TasksPanel(onBack: () -> Unit) {
                             }
                             OutlinedButton(onClick = { TaskCenter.cancel(t.id) }) { Text("إلغاء") }
                         }
+                        if (!t.active && TaskCenter.canRetry(t.id)) OutlinedButton(onClick = { TaskCenter.retry(t.id) }) { Text("إعادة المحاولة") }
                     }
                 }
             }

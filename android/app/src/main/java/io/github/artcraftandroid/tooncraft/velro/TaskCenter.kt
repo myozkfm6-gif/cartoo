@@ -88,11 +88,25 @@ object TaskCenter {
      * يشغّل [block] كمهمة في نطاق التطبيق (لا يرتبط بأي شاشة). يعيد رقم المهمة.
      * [block] يستدعي [TaskControl.checkpoint] دورياً ويبلّغ التقدم عبر [update].
      */
-    fun launch(kind: String, title: String, block: suspend (TaskControl) -> String?): String {
+    private val again = HashMap<String, () -> Unit>()
+
+    /** هل يمكن إعادة محاولة هذه المهمة (فشلت أو انقطعت في هذه الجلسة وتعرف طريقة إعادتها). */
+    fun canRetry(id: String) = again.containsKey(id) && _tasks.value.any { it.id == id && (it.state == TaskState.FAILED || it.state == TaskState.INTERRUPTED || it.state == TaskState.CANCELLED) }
+
+    fun retry(id: String): Boolean {
+        if (!canRetry(id)) return false
+        val f = again.remove(id) ?: return false
+        ErrorCenter.op("إعادة محاولة مهمة $id")
+        f()
+        return true
+    }
+
+    fun launch(kind: String, title: String, retry: (() -> Unit)? = null, block: suspend (TaskControl) -> String?): String {
         val id = UUID.randomUUID().toString().take(8)
         val control = TaskControl(id)
         val now = System.currentTimeMillis()
         synchronized(this) {
+            if (retry != null) again[id] = retry
             controls[id] = control
             _tasks.value = (listOf(VelroTask(id, kind, title, TaskState.RUNNING, 0f, now, now, "")) + _tasks.value).take(60)
         }
@@ -107,7 +121,8 @@ object TaskCenter {
                 finish(id, TaskState.CANCELLED, "أُلغيت بطلب المستخدم")
             } catch (e: Throwable) {
                 finish(id, TaskState.FAILED, e.message ?: e.javaClass.simpleName)
-                ErrorCenter.record("المهام", "فشل مهمة: $title", Severity.ERROR, e.message ?: "فشلت المهمة", e)
+                // لا يُسجَّل الخطأ مرتين: إن سجّله القسم نفسه يكفي
+                if (!ErrorCenter.wasRecorded(e)) ErrorCenter.record("المهام", "فشل مهمة: $title", Severity.ERROR, e.message ?: "فشلت المهمة", e)
             }
         }
         return id

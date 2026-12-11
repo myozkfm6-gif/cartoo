@@ -37,6 +37,7 @@ mod blend;
 pub mod bone_bind;
 pub mod bone_cards;
 pub mod bone_tool;
+pub mod spring_bones;
 pub mod camera;
 pub mod cell_strip;
 mod clip_library;

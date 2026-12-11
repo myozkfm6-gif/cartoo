@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
      * size keys (and the zoom keys, sizing the interface there).
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (VelroNav.section == VelroNav.ADOMI) return super.onKeyDown(keyCode, event)
+        if (VelroNav.section != VelroNav.STUDIO) return super.onKeyDown(keyCode, event)
         if (vm.exporting) return super.onKeyDown(keyCode, event)
         val name = when (keyCode) {
             in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('a' + (keyCode - KeyEvent.KEYCODE_A)).toString()

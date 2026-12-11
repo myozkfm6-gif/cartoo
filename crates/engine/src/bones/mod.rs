@@ -22,6 +22,7 @@ pub mod hierarchy;
 pub mod ik;
 pub mod pose;
 pub mod skin;
+pub mod spring;
 pub mod vector;
 
 /// How the handles of vector points follow the bones they are bent by, as the file numbers it.

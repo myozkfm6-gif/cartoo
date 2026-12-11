@@ -11,6 +11,7 @@ class VelroApp : Application() {
         AdomiMemory.init(this)
         ChatStore.init(this)
         TaskCenter.init(this)
+        io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.init(this)
         AdomiEngine.init(this)
         ErrorCenter.op("بدأ التطبيق")
     }

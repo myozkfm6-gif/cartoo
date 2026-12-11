@@ -3,6 +3,8 @@ package io.github.artcraftandroid.tooncraft.velro
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -57,15 +59,49 @@ import androidx.compose.ui.unit.sp
 import io.github.artcraftandroid.tooncraft.canvas.CanvasViewModel
 import kotlinx.coroutines.delay
 
-/** قسمان رئيسيان: 0 = أدومي، 1 = استوديو الرسم. الحالة هنا لا في الشاشات، فالتبديل لا يفقد شيئاً. */
+/**
+ * أقسام ڤيلرو. الحالة هنا لا في الشاشات، فالتبديل لا يفقد شيئاً (المحادثة والمهام والرسم مستمرة).
+ * الأرقام 0 و1 بقيت كما كانت لتوافق الإعداد المحفوظ في النسخ السابقة.
+ */
 object VelroNav {
     const val ADOMI = 0
     const val STUDIO = 1
-    var section by mutableIntStateOf(ADOMI)
+    const val HOME = 2
+    const val PRODUCTION = 3
+    const val CENTER = 4
+
+    data class Entry(val id: Int, val label: String, val icon: (DrawScope, Color, Float) -> Unit)
+
+    val entries = listOf(
+        Entry(HOME, "الرئيسية", Glyphs::home),
+        Entry(ADOMI, "أدومي", Glyphs::chat),
+        Entry(STUDIO, "الاستوديو", Glyphs::brush),
+        Entry(PRODUCTION, "الإنتاج", Glyphs::film),
+        Entry(CENTER, "المركز", Glyphs::grid),
+    )
+
+    var section by mutableIntStateOf(HOME)
+        private set
+    /** ترتيب الأقسام في الشريط (يخصصه المستخدم)؛ أدومي والاستوديو لا يُخفيان. */
+    var order by mutableStateOf(entries.map { it.id })
         private set
     private var loaded = false
 
-    fun load() { if (!loaded) { loaded = true; section = AdomiPrefs.lastSection.coerceIn(0, 1) } }
+    fun load() {
+        if (loaded) return
+        loaded = true
+        order = parseOrder(AdomiPrefs.navOrder)
+        section = AdomiPrefs.lastSection.takeIf { it in order } ?: HOME
+    }
+
+    fun parseOrder(saved: String): List<Int> {
+        val ids = saved.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { id -> entries.any { it.id == id } }.distinct()
+        val must = listOf(ADOMI, STUDIO, CENTER).filter { it !in ids }
+        return (ids + must).ifEmpty { entries.map { it.id } }
+    }
+
+    fun changeOrder(ids: List<Int>) { order = parseOrder(ids.joinToString(",")); AdomiPrefs.navOrder = order.joinToString(",") }
+
     fun select(s: Int) { section = s; AdomiPrefs.lastSection = s }
 }
 
@@ -108,6 +144,36 @@ object Glyphs {
         drawLine(c, Offset(s * 0.2f, s * 0.5f), Offset(s * 0.8f, s * 0.5f), s * 0.09f, StrokeCap.Round)
     }
 
+    fun home(d: DrawScope, c: Color, s: Float) = with(d) {
+        val st = Stroke(s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val p = Path().apply {
+            moveTo(s * 0.14f, s * 0.48f); lineTo(s * 0.5f, s * 0.16f); lineTo(s * 0.86f, s * 0.48f)
+            moveTo(s * 0.24f, s * 0.42f); lineTo(s * 0.24f, s * 0.84f); lineTo(s * 0.76f, s * 0.84f); lineTo(s * 0.76f, s * 0.42f)
+        }
+        drawPath(p, c, style = st)
+        drawRoundRect(c, Offset(s * 0.42f, s * 0.58f), Size(s * 0.16f, s * 0.26f), androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
+    }
+
+    fun film(d: DrawScope, c: Color, s: Float) = with(d) {
+        val st = Stroke(s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(c, Offset(s * 0.14f, s * 0.22f), Size(s * 0.72f, s * 0.56f), androidx.compose.ui.geometry.CornerRadius(s * 0.1f), style = st)
+        val tri = Path().apply { moveTo(s * 0.43f, s * 0.38f); lineTo(s * 0.64f, s * 0.5f); lineTo(s * 0.43f, s * 0.62f); close() }
+        drawPath(tri, c)
+    }
+
+    fun grid(d: DrawScope, c: Color, s: Float) = with(d) {
+        val r = androidx.compose.ui.geometry.CornerRadius(s * 0.06f)
+        for (i in 0..1) for (j in 0..1) drawRoundRect(c, Offset(s * (0.16f + 0.38f * i), s * (0.16f + 0.38f * j)), Size(s * 0.3f, s * 0.3f), r, style = Stroke(s * 0.075f))
+    }
+
+    fun spark(d: DrawScope, c: Color, s: Float) = with(d) {
+        val p = Path().apply {
+            moveTo(s * 0.5f, s * 0.1f); quadraticTo(s * 0.56f, s * 0.44f, s * 0.9f, s * 0.5f); quadraticTo(s * 0.56f, s * 0.56f, s * 0.5f, s * 0.9f)
+            quadraticTo(s * 0.44f, s * 0.56f, s * 0.1f, s * 0.5f); quadraticTo(s * 0.44f, s * 0.44f, s * 0.5f, s * 0.1f); close()
+        }
+        drawPath(p, c)
+    }
+
     fun dots(d: DrawScope, c: Color, s: Float) = with(d) {
         for (i in 0..2) drawCircle(c, s * 0.075f, Offset(s * 0.5f, s * (0.24f + 0.26f * i)))
     }
@@ -118,26 +184,26 @@ fun GlyphIcon(tint: Color, size: Int = 24, draw: (DrawScope, Color, Float) -> Un
     Canvas(Modifier.size(size.dp)) { draw(this, tint, this.size.minDimension) }
 }
 
-/** شريط تنقل حيّ بين القسمين: مؤشر ينزلق بنابض، أيقونة تدور 360°، توهج، وضغطة لها استجابة. */
+/** شريط تنقل حيّ: مؤشر ينزلق بنابض، أيقونة تدور 360° عند الاختيار، توهج، وضغطة لها استجابة واهتزاز خفيف. */
 @Composable
 fun VelroNavBar(modifier: Modifier = Modifier) {
     val reduce = LocalReduceMotion.current
     val selected = VelroNav.section
-    // الشريط نفسه يُرسم بترتيب ثابت من اليسار لليمين: الاستوديو ثم أدومي (أدومي هو الأول عربياً أي في اليمين)
-    val itemW = 132.dp
-    val index = if (selected == VelroNav.ADOMI) 1f else 0f
-    val x by animateFloatAsState(index, if (reduce) snap() else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "indicator")
+    // يُرسم من اليسار لليمين بترتيب معكوس، فيظهر القسم الأول في اليمين (اتجاه العربية)
+    val shown = VelroNav.order.mapNotNull { id -> VelroNav.entries.firstOrNull { it.id == id } }.reversed()
+    val itemW = if (shown.size <= 3) 104.dp else 70.dp
+    val index = shown.indexOfFirst { it.id == selected }.coerceAtLeast(0).toFloat()
+    val x by animateFloatAsState(index, if (reduce) tween(90) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "indicator")
     CompositionLocalProviderLtr {
         Surface(modifier, shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.surfaceVariant, shadowElevation = 10.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Box(Modifier.padding(6.dp)) {
                 Box(
-                    Modifier.offset(x = itemW * x).width(itemW).height(52.dp)
+                    Modifier.offset(x = itemW * x).width(itemW).height(56.dp)
                         .background(Brush.horizontalGradient(listOf(VelroColors.Orange, VelroColors.OrangeLight)), RoundedCornerShape(26.dp)),
                 )
                 Row {
-                    NavItem("الاستوديو", Glyphs::brush, selected == VelroNav.STUDIO, itemW) { VelroNav.select(VelroNav.STUDIO) }
-                    NavItem("أدومي", Glyphs::chat, selected == VelroNav.ADOMI, itemW) { VelroNav.select(VelroNav.ADOMI) }
+                    shown.forEach { e -> NavItem(e.label, e.icon, selected == e.id, itemW) { VelroNav.select(e.id) } }
                 }
             }
         }
@@ -152,29 +218,34 @@ private fun CompositionLocalProviderLtr(content: @Composable () -> Unit) {
 @Composable
 private fun NavItem(label: String, icon: (DrawScope, Color, Float) -> Unit, selected: Boolean, width: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     val reduce = LocalReduceMotion.current
+    val haptics = LocalHaptics.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     var turns by remember { mutableIntStateOf(0) }
     LaunchedEffect(selected) { if (selected) turns++ }
-    val rotation by animateFloatAsState(if (reduce) 0f else turns * 360f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow), label = "spin")
-    val press by animateFloatAsState(if (pressed) 0.9f else 1f, if (reduce) snap() else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
+    // تقليل الحركة في النظام يقصّر الحركة ولا يلغيها
+    val rotation by animateFloatAsState(turns * 360f, if (reduce) tween(220) else spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow), label = "spin")
+    val press by animateFloatAsState(if (pressed) 0.88f else 1f, if (reduce) tween(80) else spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "press")
     val glow by animateFloatAsState(if (selected) 1f else 0f, label = "glow")
     val tint = if (selected) Color(0xFF2A1708) else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.width(width).height(52.dp).scale(press)
+    androidx.compose.foundation.layout.Column(
+        Modifier.width(width).height(56.dp).scale(press)
             .drawBehind {
                 if (glow > 0f) drawCircle(
                     Brush.radialGradient(listOf(VelroColors.Orange.copy(alpha = 0.35f * glow), Color.Transparent)),
                     radius = size.height * 0.9f,
                 )
             }
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            .clickable(interactionSource = source, indication = androidx.compose.material3.ripple(bounded = false, radius = 30.dp)) {
+                if (haptics) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK)
+                onClick()
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        Box(Modifier.rotate(rotation)) { GlyphIcon(tint, 24, icon) }
-        Box(Modifier.width(8.dp))
-        Text(label, color = tint, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        Box(Modifier.rotate(rotation)) { GlyphIcon(tint, 22, icon) }
+        Text(label, color = tint, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -187,32 +258,52 @@ fun VelroRoot(vm: CanvasViewModel, studio: @Composable () -> Unit) {
     val section = VelroNav.section
     val activity = LocalContext.current as? android.app.Activity
     LaunchedEffect(section) {
-        // الاستوديو يتطلب adjustNothing (لوحة الرسم لا تتغير مع الكيبورد)؛ أدومي يحتاج adjustResize لحقل الكتابة
+        // الاستوديو يتطلب adjustNothing (لوحة الرسم لا تتغير مع الكيبورد)؛ بقية الأقسام تحتاج adjustResize لحقول الكتابة
         activity?.window?.setSoftInputMode(
-            if (section == VelroNav.ADOMI) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            if (section != VelroNav.STUDIO) android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             else android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
         )
     }
     val density = LocalDensity.current
     val imeUp = WindowInsets.ime.getBottom(density) > 0
+    val reduce = LocalReduceMotion.current
     Box(Modifier.fillMaxSize()) {
         studio()
-        if (section == VelroNav.ADOMI) {
-            Box(
-                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } }
+        // انتقال سينمائي: القسم الجديد يظهر بتلاشٍ وتكبير خفيف، والاستوديو تحته لا يُعاد تركيبه أبداً
+        androidx.compose.animation.AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                val d = if (reduce) 140 else 320
+                (androidx.compose.animation.fadeIn(tween(d)) + androidx.compose.animation.scaleIn(tween(d), initialScale = 0.96f))
+                    .togetherWith(androidx.compose.animation.fadeOut(tween(d / 2)))
+            },
+            label = "section",
+        ) { target ->
+            if (target != VelroNav.STUDIO) {
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } }
+                            }
+                        },
+                ) {
+                    val m = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (imeUp) 0.dp else 88.dp)
+                    androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        when (target) {
+                            VelroNav.ADOMI -> AdomiHost(m)
+                            VelroNav.HOME -> io.github.artcraftandroid.tooncraft.velro.home.HomeScreen(vm, m)
+                            VelroNav.PRODUCTION -> io.github.artcraftandroid.tooncraft.velro.production.ProductionHub(vm, m)
+                            else -> io.github.artcraftandroid.tooncraft.velro.home.CenterScreen(vm, m)
                         }
-                    },
-            ) {
-                AdomiHost(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (imeUp) 0.dp else 84.dp))
+                    }
+                }
             }
         }
-        val barVisible = section == VelroNav.ADOMI || vm.showingProjects
+        val barVisible = section != VelroNav.STUDIO || vm.showingProjects
         if (barVisible && !imeUp) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.BottomCenter) {
-                VelroNavBar(Modifier.padding(bottom = 14.dp))
+                VelroNavBar(Modifier.padding(bottom = 12.dp))
             }
         } else if (section == VelroNav.STUDIO && !vm.showingProjects) {
             StudioHandle()

@@ -252,5 +252,33 @@ impl Session {
     }
 }
 
+/// What spring baking did (see [`Session::agent_spring_bones`]).
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AgentSpring {
+    pub ok: bool,
+    /// Empty when done; else `no_rig`, `no_bone`, `too_short` or `unchanged`.
+    pub reason: String,
+    pub bones: u32,
+    pub frames: u32,
+}
+
+#[uniffi::export]
+impl Session {
+    /// Hair and cloth physics: the selected bone of the selected rig and every bone under it get
+    /// a rotation key per frame that makes them lag behind, swing and settle (one undo step).
+    pub fn agent_spring_bones(&self, stiffness: f32, damping: f32, gravity: f32) -> AgentSpring {
+        use crate::editor::spring_bones::SpringBake;
+        let r = self.edit(|e| e.bake_spring_bones(stiffness, damping, gravity));
+        let fail = |why: &str| AgentSpring { ok: false, reason: why.to_owned(), bones: 0, frames: 0 };
+        match r {
+            SpringBake::Done { bones, frames } => AgentSpring { ok: true, reason: String::new(), bones, frames },
+            SpringBake::NoRig => fail("no_rig"),
+            SpringBake::NoBone => fail("no_bone"),
+            SpringBake::TooShort => fail("too_short"),
+            SpringBake::Unchanged => fail("unchanged"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

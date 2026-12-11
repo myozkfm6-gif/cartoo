@@ -106,7 +106,11 @@ object AdomiEngine {
         else startChat(ctx, cid, text, images)
     }
 
-    private fun systemPrompt(): String = AdomiPrefs.persona + AdomiMemory.asPrompt()
+    private fun systemPrompt(): String {
+        val chars = io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.characters
+        val bible = if (chars.isEmpty()) "" else "\n\nشخصيات المستخدم المحفوظة (الذاكرة البصرية): " + chars.take(12).joinToString("; ") { it.name + (if (it.role.isNotBlank()) " (${it.role})" else "") }
+        return AdomiPrefs.persona + AdomiMemory.asPrompt() + bible
+    }
 
     private fun history(cid: String, upTo: Int = 20): List<AiMessage> {
         val c = conversations.firstOrNull { it.id == cid } ?: return emptyList()
@@ -118,7 +122,7 @@ object AdomiEngine {
         addMsg(cid, ChatMsg(replyId, "assistant", "", System.currentTimeMillis()))
         busy = true
         val app = ctx.applicationContext
-        val taskId = TaskCenter.launch("chat", "إجابة أدومي") { control ->
+        val taskId = TaskCenter.launch("chat", "إجابة أدومي", retry = { if (!busy) startChat(ctx, cid, text, images) }) { control ->
             try {
                 val pid = AdomiPrefs.providerId
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
@@ -199,7 +203,7 @@ object AdomiEngine {
         busy = true
         val app = ctx.applicationContext
         val title = "رسم: ${subject ?: "حسب نقاشنا"}".take(48)
-        val taskId = TaskCenter.launch("draw", title) { control ->
+        val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images) }) { control ->
             try {
                 val pid = AdomiPrefs.providerId
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
@@ -222,7 +226,9 @@ object AdomiEngine {
                 val model = io.github.artcraftandroid.tooncraft.velro.draw.PlanModel { system, user, max ->
                     AdomiClient.chat(pid, listOf(AiMessage("system", system), AiMessage("user", user)), useVision = false, maxTokens = max, temperature = 0.5f)
                 }
-                val memory = AdomiMemory.asPrompt().take(1500)
+                val chars = io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.mentioned((subject ?: "") + " " + request + " " + history(cid, 6).joinToString(" ") { it.text })
+                if (chars.isNotEmpty()) ErrorCenter.op("الذاكرة البصرية: ${chars.joinToString { it.name }}")
+                val memory = (AdomiMemory.asPrompt().take(1500) + chars.joinToString("") { "\n" + it.brief() }).take(3500)
                 val r = DrawingBridge.run(link.vm, model, request, if (memory.isBlank()) "" else "\nKnown facts about the user and their characters:$memory", control) { p, note ->
                     TaskCenter.update(control.id, 0.05f + 0.95f * p, note)
                 }
