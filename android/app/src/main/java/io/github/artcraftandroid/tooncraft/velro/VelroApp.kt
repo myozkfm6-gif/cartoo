@@ -13,6 +13,7 @@ class VelroApp : Application() {
         TaskCenter.init(this)
         io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.init(this)
         AdomiEngine.init(this)
+        io.github.artcraftandroid.tooncraft.velro.remote.TelegramBridge.init(this)
         ErrorCenter.op("بدأ التطبيق")
     }
 }

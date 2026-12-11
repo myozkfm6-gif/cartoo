@@ -174,6 +174,14 @@ object Glyphs {
         drawPath(p, c)
     }
 
+    fun mic(d: DrawScope, c: Color, s: Float) = with(d) {
+        val st = Stroke(s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(c, Offset(s * 0.38f, s * 0.12f), Size(s * 0.24f, s * 0.44f), androidx.compose.ui.geometry.CornerRadius(s * 0.12f))
+        val p = Path().apply { moveTo(s * 0.26f, s * 0.44f); quadraticTo(s * 0.26f, s * 0.7f, s * 0.5f, s * 0.7f); quadraticTo(s * 0.74f, s * 0.7f, s * 0.74f, s * 0.44f) }
+        drawPath(p, c, style = st)
+        drawLine(c, Offset(s * 0.5f, s * 0.7f), Offset(s * 0.5f, s * 0.86f), s * 0.08f, StrokeCap.Round)
+    }
+
     fun dots(d: DrawScope, c: Color, s: Float) = with(d) {
         for (i in 0..2) drawCircle(c, s * 0.075f, Offset(s * 0.5f, s * (0.24f + 0.26f * i)))
     }
@@ -256,7 +264,7 @@ private fun NavItem(label: String, icon: (DrawScope, Color, Float) -> Unit, sele
 @Composable
 fun VelroRoot(vm: CanvasViewModel, studio: @Composable () -> Unit) {
     val section = VelroNav.section
-    val activity = LocalContext.current as? android.app.Activity
+    val activity = androidx.activity.compose.LocalActivity.current
     LaunchedEffect(section) {
         // الاستوديو يتطلب adjustNothing (لوحة الرسم لا تتغير مع الكيبورد)؛ بقية الأقسام تحتاج adjustResize لحقول الكتابة
         activity?.window?.setSoftInputMode(

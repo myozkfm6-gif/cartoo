@@ -124,6 +124,11 @@ private fun ChatPanel(go: (String) -> Unit) {
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { pending.addAll(it.take(4 - pending.size)) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { pending.addAll(it.take(4 - pending.size)) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) cameraUri?.let { if (pending.size < 4) pending.add(it) } }
+    // الإدخال الصوتي: خدمة التعرف على الكلام في النظام (لا تحتاج صلاحية الميكروفون داخل التطبيق).
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val heard = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!heard.isNullOrBlank()) input = if (input.isBlank()) heard else "$input $heard"
+    }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
         if (messages.isNotEmpty()) { if (reduce) list.scrollToItem(messages.size - 1) else list.animateScrollToItem(messages.size - 1) }
@@ -195,6 +200,15 @@ private fun ChatPanel(go: (String) -> Unit) {
                 placeholder = { Text("اكتب لأدومي…") }, maxLines = 5, shape = RoundedCornerShape(22.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
             )
+            if (!busy && input.isBlank()) RoundButton(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, Glyphs::mic) {
+                val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-IQ")
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "تكلّم مع أدومي…")
+                runCatching { voice.launch(i) }.onFailure {
+                    android.widget.Toast.makeText(ctx, "لا توجد خدمة تعرّف على الكلام في هذا الجهاز", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
             if (busy) RoundButton(MaterialTheme.colorScheme.error, Color.White, Glyphs::stop) { AdomiEngine.cancel() }
             else RoundButton(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Glyphs::send) { trySend() }
         }

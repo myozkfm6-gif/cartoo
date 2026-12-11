@@ -190,7 +190,7 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
                 }
                 Switch(checked = arabicStudio, onCheckedChange = { arabicStudio = it; AdomiPrefs.studioArabic = it })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(androidx.compose.ui.Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { save(); status = "تم الحفظ." }) { Text("حفظ") }
                 OutlinedButton(enabled = !testing, onClick = {
                     val n = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(url)
@@ -207,6 +207,18 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
                         testing = false
                     }
                 }) { Text("اختبار الاتصال") }
+                OutlinedButton(enabled = !testing, onClick = {
+                    save(); testing = true; status = "أفحص قدرات النموذج (قد يأخذ دقيقة)…"
+                    scope.launch {
+                        val pid = AdomiPrefs.providerId
+                        val checks = io.github.artcraftandroid.tooncraft.velro.ai.Capabilities.run(AdomiPrefs.visionModel(pid).isNotBlank()) { sys, user, img ->
+                            AdomiClient.chat(pid, listOf(AiMessage("system", sys), AiMessage("user", user, listOfNotNull(img))), useVision = img != null, maxTokens = 600, temperature = 0.2f)
+                        }
+                        status = checks.joinToString("\n") { (if (it.ok) "✔ " else "✘ ") + it.name + ": " + it.note }
+                        ErrorCenter.op("فحص قدرات النموذج: " + checks.joinToString("، ") { it.name + "=" + (if (it.ok) "نجح" else "فشل") })
+                        testing = false
+                    }
+                }) { Text("اختبار القدرات") }
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Text(

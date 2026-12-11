@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import io.github.artcraftandroid.tooncraft.velro.PanelFrame
 
@@ -52,6 +54,8 @@ fun PermissionsPanel(onBack: () -> Unit) {
             Item("التحكم بالشاشة (خدمة الوصول)", "قراءة الشاشة والضغط والكتابة في التطبيقات الأخرى عندما تطلب ذلك. لا يقرأ حقول كلمات المرور.", ScreenControl.enabled) {
                 c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
+            androidx.compose.material3.HorizontalDivider()
+            TelegramSection()
         }
     }
 }
@@ -65,5 +69,46 @@ private fun Item(title: String, note: String, granted: Boolean, onAsk: () -> Uni
         }
         if (granted) Text("✔ مفعّل", color = MaterialTheme.colorScheme.primary)
         else OutlinedButton(onClick = onAsk) { Text("تفعيل") }
+    }
+}
+
+/** إعداد التحكم عن بعد عبر تيليغرام. الرمز يُحفظ مشفراً ولا يُعرض إلا مخفياً. */
+@Composable
+private fun TelegramSection() {
+    val tg = io.github.artcraftandroid.tooncraft.velro.remote.TelegramBridge
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var token by remember { androidx.compose.runtime.mutableStateOf("") }
+    var note by remember { androidx.compose.runtime.mutableStateOf("") }
+    var on by remember { androidx.compose.runtime.mutableStateOf(tg.enabled) }
+    var tick by remember { mutableIntStateOf(0) }
+    @Suppress("UNUSED_EXPRESSION") tick
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("التحكم عن بعد عبر تيليغرام", style = MaterialTheme.typography.titleMedium)
+        Text("أنشئ بوتاً من BotFather والصق رمزه هنا. من بعيد ينفّذ أدومي أوامر الاستوديو فقط؛ الاتصال والرسائل والتحكم بالشاشة لا تُنفَّذ إلا من داخل التطبيق. يعمل ما دام التطبيق مفتوحاً أو في الخلفية.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (tg.hasToken) Text("الرمز المحفوظ: ${tg.maskedToken}", style = MaterialTheme.typography.bodySmall)
+        androidx.compose.material3.OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(if (tg.hasToken) "رمز جديد (اختياري)" else "رمز البوت") },
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                note = runCatching { tg.setToken(token); token = ""; "حُفظ الرمز مشفراً" }.getOrElse { it.message ?: "رمز غير صالح" }; tick++
+            }, enabled = token.isNotBlank()) { Text("حفظ") }
+            OutlinedButton(onClick = { scope.launch { note = runCatching { "يعمل: " + tg.test() }.getOrElse { it.message ?: "فشل" } } }, enabled = tg.hasToken) { Text("اختبار") }
+            if (tg.hasToken) OutlinedButton(onClick = { tg.forget(); on = false; note = "حُذف الرمز"; tick++ }) { Text("حذف") }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("تفعيل الاستقبال", Modifier.weight(1f))
+            androidx.compose.material3.Switch(on, { v -> on = v; tg.enabled = v }, enabled = tg.hasToken)
+        }
+        if (tg.hasToken) {
+            Text("الحالة: ${tg.status}", style = MaterialTheme.typography.bodySmall)
+            if (tg.pairedChat == 0L) Text("للاقتران أرسل إلى البوت:  /start ${tg.pairCode}", color = MaterialTheme.colorScheme.primary)
+            else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("مقترن بمحادثة واحدة ✔", Modifier.weight(1f))
+                OutlinedButton(onClick = { tg.unpair(); tick++ }) { Text("فك الاقتران") }
+            }
+        }
+        if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
 }

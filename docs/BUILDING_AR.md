@@ -30,3 +30,24 @@ cd android
 ```
 
 `-Ptooncraft.buildNumber` مطلوب خارج نسخة Git كاملة. انظر الشرح في `android/app/build.gradle.kts`.
+
+## خريطة الكود (للتطوير)
+كل كود ڤيلرو الجديد في `android/app/src/main/java/io/github/artcraftandroid/tooncraft/velro/`. محرك ToonCraft الأصلي في `crates/` لم يُستبدل؛ أُضيفت إليه ملفات فقط.
+
+| المسار | الوظيفة |
+|---|---|
+| `crates/core/src/agent_api.rs` | واجهة أدومي داخل المحرك: الحالة، ضربة بإحداثيات اللوحة، الطبقات، حجم الفرشاة، فيزياء العظام |
+| `crates/engine/src/bones/spring.rs` | محاكاة النوابض (شعر وملابس) وخبزها مفاتيح دوران |
+| `crates/core/src/editor/spring_bones.rs` | ربط النوابض بالمحرر مع خطوة تراجع واحدة |
+| `velro/draw/` | خطة الرسم بصيغة أسطر (PlanText)، تشكيل الضربات، المخطِّط على خطوات |
+| `velro/DrawingBridge.kt` | تنفيذ الخطة داخل المحرك (طبقة خطوط + طبقة ألوان) |
+| `velro/StudioCommands.kt` و`AdomiTools.kt` و`tools/ToolCommands.kt` | طبقة الأوامر: تحقق، تأكيد للحساس، تسجيل، تراجع |
+| `velro/AdomiEngine.kt` و`AdomiClient.kt` | المحادثة والرسم كمهام مستمرة عبر الأقسام |
+| `velro/ai/` | تنظيف عنوان المزود، جلب النماذج، فحص القدرات، تشفير المفاتيح |
+| `velro/device/` | أدوات الهاتف (اتصال، رسائل، منبه، سطوع…)، التحكم بالشاشة، النطق، الصلاحيات |
+| `velro/remote/TelegramBridge.kt` | التحكم عن بعد عبر تيليغرام (اقتران برمز، أوامر الاستوديو فقط) |
+| `velro/production/` | الشخصيات والمشاهد والحلقات، بنك الحركات، مزامنة الفم، النوابض، التصدير |
+| `velro/ErrorCenter.kt` و`TaskCenter.kt` | مركز الأخطاء وسجل المهام |
+| `velro/home/` و`VelroNav.kt` و`VelroTheme.kt` | الهوية والتنقل والحركات |
+
+الاختبارات: `crates/**/tests.rs` للمحرك، و`android/app/src/test/.../velro/` لكوتلن.

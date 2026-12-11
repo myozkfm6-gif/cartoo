@@ -106,7 +106,7 @@ object AdomiEngine {
         else startChat(ctx, cid, text, images)
     }
 
-    private fun systemPrompt(): String {
+    internal fun systemPrompt(): String {
         val chars = io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.characters
         val bible = if (chars.isEmpty()) "" else "\n\nشخصيات المستخدم المحفوظة (الذاكرة البصرية): " + chars.take(12).joinToString("; ") { it.name + (if (it.role.isNotBlank()) " (${it.role})" else "") }
         return AdomiPrefs.persona + AdomiMemory.asPrompt() + bible
