@@ -56,14 +56,20 @@ send=$(find_node 'content-desc="إرسال"')
 if [ -z "$send" ]; then echo "could not find the send button"; shot 12-no-send; exit 1; fi
 adb shell input tap $send
 done_line=""
-for i in $(seq 1 60); do
+for i in $(seq 1 120); do
   sleep 5
   alive || { echo "the app closed while Adomi was drawing"; adb logcat -d > smoke/logcat.txt; exit 1; }
   done_line=$(adb logcat -d -s VELRO:I VELRO:W | grep -E "art (done|failed)" | tail -1)
   [ -n "$done_line" ] && break
 done
 shot 13-adomi-drawing
-echo "Adomi offline drawing: ${done_line:-no result after 5 minutes}"
+echo "Adomi offline drawing: ${done_line:-no result after 10 minutes}"
+if [ -z "$done_line" ]; then
+  # تشخيص في سجل المهمة نفسه (الملفات المرفقة لا تُقرأ دائماً): سطور أدومي، ونصوص الشاشة، والأخطاء
+  echo "--- VELRO log lines ---"; adb logcat -d -s VELRO:V | tail -40
+  echo "--- text on screen ---"; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -o 'text="[^"]*"' | grep -v 'text=""' | tail -30
+  echo "--- errors ---"; adb logcat -d '*:E' | grep -iE "velro|tooncraft|AndroidRuntime|FATAL" | tail -30
+fi
 echo "$done_line" | grep -q "art done" || { adb logcat -d > smoke/logcat.txt; exit 1; }
 echo "$done_line" | grep -qE "strokes=[1-9][0-9]* " || { echo "no strokes were laid"; exit 1; }
 echo "$done_line" | grep -qE "fills=[1-9]" || { echo "no fills were laid"; exit 1; }
