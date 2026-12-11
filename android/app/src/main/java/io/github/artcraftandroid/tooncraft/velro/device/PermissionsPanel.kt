@@ -109,6 +109,10 @@ private fun TelegramSection() {
                 OutlinedButton(onClick = { tg.unpair(); tick++ }) { Text("فك الاقتران") }
             }
         }
+        var api by remember { androidx.compose.runtime.mutableStateOf(if (tg.hasToken) tg.apiBase else "https://api.telegram.org") }
+        androidx.compose.material3.OutlinedTextField(api, { api = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("عنوان خادم Bot API (اتركه كما هو إلا إذا كان محجوباً)") })
+        if (api.trim() != tg.apiBase && api.trim().startsWith("https://")) OutlinedButton(onClick = { tg.apiBase = api; note = "حُفظ العنوان" }) { Text("حفظ العنوان") }
         if (note.isNotBlank()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
     }
 }

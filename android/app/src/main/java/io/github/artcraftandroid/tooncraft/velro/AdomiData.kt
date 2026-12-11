@@ -49,20 +49,35 @@ object AdomiPrefs {
         sp.getString("key_$id", null)?.let { old ->
             val moved = old.isBlank() || runCatching { sp.edit().putString("ekey_$id", io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.encrypt(old.trim())).apply() }.isSuccess
             if (moved) sp.edit().remove("key_$id").apply()
-            return old.trim()
+            return cleanKey(old)
         }
         val enc = sp.getString("ekey_$id", "") ?: ""
-        return if (enc.isBlank()) "" else io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.decrypt(enc)
+        return if (enc.isBlank()) "" else cleanKey(io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.decrypt(enc))
     }
+    /** ينظّف المفتاح الملصوق: مسافات، أسطر، علامات خفية، علامات اقتباس، وكلمة Bearer مكررة. */
+    fun cleanKey(k: String): String = k.replace(Regex("[\\s\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF\"'`]"), "").removePrefix("Bearer").removePrefix("bearer").trim()
     fun clearKey(id: String) = sp.edit().remove("ekey_$id").remove("key_$id").apply()
     fun save(id: String, url: String, model: String, vision: String, key: String?) {
         val ed = sp.edit()
         ed.putString("url_$id", url.trim())
         ed.putString("model_$id", model.trim())
         ed.putString("vmodel_$id", vision.trim())
-        if (key != null && key.isNotBlank()) ed.putString("ekey_$id", io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.encrypt(key.trim())).remove("key_$id")
+        if (key != null && key.isNotBlank()) ed.putString("ekey_$id", io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.encrypt(cleanKey(key))).remove("key_$id")
         ed.apply()
     }
+
+    /** حجم خط الرسم الذاتي بالبكسل (الافتراضي 8 كما طلب المستخدم). */
+    var lineSize: Float
+        get() = sp.getFloat("line_size", 8f)
+        set(v) = sp.edit().putFloat("line_size", v.coerceIn(2f, 40f)).apply()
+
+    /** هل للمزود الحالي مفتاح (أو لا يحتاج مفتاحاً)؟ بدونه يرسم أدومي من مكتبته الذاتية فقط. */
+    fun hasProvider(): Boolean = runCatching {
+        if (key(providerId).isNotBlank()) return@runCatching true
+        val base = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(baseUrl(providerId)).url ?: return@runCatching false
+        val host = java.net.URI(base).host ?: return@runCatching false
+        io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.let { it.isLocal(host) || it.isPrivate(host) }
+    }.getOrDefault(false)
 
     var allowOnlineImages: Boolean
         get() = sp.getBoolean("online_images", false)

@@ -182,6 +182,9 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
                 }
                 Switch(checked = online, onCheckedChange = { online = it })
             }
+            var lineSize by remember { mutableStateOf(AdomiPrefs.lineSize) }
+            Text("حجم خط رسم أدومي: ${lineSize.toInt()} بكسل", style = MaterialTheme.typography.bodyMedium)
+            Slider(value = lineSize, onValueChange = { lineSize = kotlin.math.round(it); AdomiPrefs.lineSize = lineSize }, valueRange = 2f..20f, steps = 17)
             var arabicStudio by remember { mutableStateOf(AdomiPrefs.studioArabic) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

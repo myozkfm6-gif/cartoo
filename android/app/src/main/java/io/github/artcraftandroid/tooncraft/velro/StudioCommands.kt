@@ -30,7 +30,8 @@ class StudioCommands(private val vm: CanvasViewModel) {
     private val s get() = vm.session
 
     suspend fun <T> exclusive(block: suspend StudioCommands.() -> T): T {
-        if (lock.isLocked) throw StudioException("هناك عملية رسم أخرى تعمل على اللوحة الآن. انتظرها أو أوقفها أولاً.")
+        // المهام على اللوحة تُنفَّذ بالتتابع: المهمة الجديدة تنتظر دورها (ويمكن إلغاؤها وهي تنتظر) بدل أن تفشل.
+        if (lock.isLocked) io.github.artcraftandroid.tooncraft.velro.ErrorCenter.op("مهمة تنتظر انتهاء عملية أخرى على اللوحة")
         return lock.withLock { block() }
     }
 

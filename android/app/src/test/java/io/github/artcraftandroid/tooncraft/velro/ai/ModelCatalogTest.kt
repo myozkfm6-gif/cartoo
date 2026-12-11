@@ -29,4 +29,9 @@ class ModelCatalogTest {
         assertEquals(ProviderProblem.DNS, ModelCatalog.classify(java.net.UnknownHostException("x")))
         assertEquals(ProviderProblem.TIMEOUT, ModelCatalog.classify(java.net.SocketTimeoutException("x")))
     }
+
+    @Test fun batch_and_non_chat_models_are_left_out() {
+        val body = """{"data":[{"id":"deepseek/deepseek-v4.1-flash-1017:batch"},{"id":"deepseek/deepseek-chat"},{"id":"text-embedding-3-small"},{"id":"whisper-large-v3"},{"id":"meta-llama/llama-3.3-70b-instruct:free"}]}"""
+        assertEquals(listOf("deepseek/deepseek-chat", "meta-llama/llama-3.3-70b-instruct:free"), ModelCatalog.parse(body))
+    }
 }

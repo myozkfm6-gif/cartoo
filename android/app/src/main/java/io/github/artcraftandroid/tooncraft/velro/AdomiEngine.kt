@@ -119,6 +119,16 @@ object AdomiEngine {
 
     private fun startChat(ctx: Context, cid: String, text: String, images: List<Uri>) {
         val replyId = UUID.randomUUID().toString()
+        // بلا مزود: أدومي يجيب من معرفته الفنية، أو يرسم من مكتبته، بدل رسالة خطأ
+        if (!AdomiPrefs.hasProvider()) {
+            val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
+            val topic = io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)
+            if (topic == null && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
+            val reply = if (topic != null) "📘 ${topic.title}\n\n${topic.body}\n\n(أجبتك من معرفتي الفنية بدون مزود. للمحادثة الحرة أضف مزوداً من إعدادات النموذج.)"
+            else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• اسألني عن الرسم: الوجه، الجسم، الألوان، الخلفيات، الحركة، الخطوط.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
+            addMsg(cid, ChatMsg(replyId, "assistant", reply, System.currentTimeMillis()))
+            persist(); return
+        }
         addMsg(cid, ChatMsg(replyId, "assistant", "", System.currentTimeMillis()))
         busy = true
         val app = ctx.applicationContext
@@ -128,7 +138,8 @@ object AdomiEngine {
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
                 val past = history(cid).dropLast(1) // آخر رسالة للمستخدم تُضاف بصورها أدناه
                 val studioState = studio?.let { runCatching { AdomiTools.describe(it.vm) }.getOrDefault("") } ?: ""
-                val msgs = listOf(AiMessage("system", systemPrompt() + io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.prompt() + studioState)) + past + AiMessage("user", text, encoded)
+                val art = io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)?.let { "\n\nمعرفة فنية ذات صلة (${it.title}):\n${it.body}" } ?: ""
+                val msgs = listOf(AiMessage("system", systemPrompt() + art + io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.prompt() + studioState)) + past + AiMessage("user", text, encoded)
                 val acc = StringBuilder()
                 var pending = false
                 val full = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty()) { piece ->
@@ -206,31 +217,71 @@ object AdomiEngine {
         val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images) }) { control ->
             try {
                 val pid = AdomiPrefs.providerId
-                val encoded = images.map { ImageUtil.toDataUri(app, it) }
-                // المحادثة السابقة والصور تُلخَّص إلى وصف نصي واحد، فالمخطط يعمل بطلبات قصيرة مستقلة
+                val online = AdomiPrefs.hasProvider()
+                val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
+                val userText = subject ?: history(cid, 10).filter { it.role == "user" }.takeLast(4).joinToString(" ") { it.text }
+                // 1) مكتبة أدومي الذاتية أولاً: سريعة، لا تحتاج إنترنت، ولا تنكسر خطتها
+                var spec: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? =
+                    if (images.isEmpty() && Art.understands(userText)) Art.parse(userText) else null
                 var request = subject ?: ""
-                if (subject == null || encoded.isNotEmpty()) {
-                    TaskCenter.update(control.id, 0.02f, if (encoded.isNotEmpty()) "أدومي يقرأ الصور" else "أدومي يلخص ما اتفقنا عليه")
-                    val ask = if (subject != null) "Describe precisely, in English, what should be drawn for: $subject. Use the attached images as reference (shapes, colours, pose, details). 120 words max, plain text." else "From our conversation above, describe precisely, in English, the drawing we agreed on: subject, pose, shapes, colours, background, details. 120 words max, plain text."
-                    val ctxMsgs = if (subject == null) history(cid, 14).dropLast(1) else emptyList()
-                    val msgs = listOf(AiMessage("system", "You turn requests into a precise drawing brief for a 2D cartoon artist." + AdomiMemory.asPrompt())) + ctxMsgs + AiMessage("user", ask, encoded)
-                    request = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty(), maxTokens = 400, temperature = 0.4f)
-                        .let { io.github.artcraftandroid.tooncraft.velro.draw.PlanText.clean(it) }.trim().take(900)
-                    if (request.isBlank()) request = subject ?: "a cute cartoon character"
+                if (spec == null && online) {
+                    val encoded = images.map { ImageUtil.toDataUri(app, it) }
+                    if (subject == null || encoded.isNotEmpty()) {
+                        TaskCenter.update(control.id, 0.02f, if (encoded.isNotEmpty()) "أدومي يقرأ الصور" else "أدومي يلخص ما اتفقنا عليه")
+                        val ask = if (subject != null) "Describe precisely, in English, what should be drawn for: $subject. Use the attached images as reference (shapes, colours, pose, details). 120 words max, plain text." else "From our conversation above, describe precisely, in English, the drawing we agreed on: subject, pose, shapes, colours, background, details. 120 words max, plain text."
+                        val ctxMsgs = if (subject == null) history(cid, 14).dropLast(1) else emptyList()
+                        val msgs = listOf(AiMessage("system", "You turn requests into a precise drawing brief for a 2D cartoon artist." + AdomiMemory.asPrompt())) + ctxMsgs + AiMessage("user", ask, encoded)
+                        request = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty(), maxTokens = 400, temperature = 0.4f)
+                            .let { io.github.artcraftandroid.tooncraft.velro.draw.PlanText.clean(it) }.trim().take(900)
+                        if (request.isBlank()) request = subject ?: "a cute cartoon character"
+                    }
+                    control.checkpoint()
+                    // 2) النموذج يختار من مكتبة أدومي (رد قصير من أسطر بسيطة لا ينكسر مثل JSON)
+                    TaskCenter.update(control.id, 0.04f, "أدومي يختار عناصر المشهد")
+                    spec = runCatching {
+                        val reply = AdomiClient.chat(pid, listOf(AiMessage("system", Art.specPrompt() + "\n\n" + io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.forPlanner()), AiMessage("user", request)), useVision = false, maxTokens = 220, temperature = 0.3f)
+                        Art.parseSpec(reply, subject ?: request, request.hashCode())
+                    }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; ErrorCenter.op("تعذر اختيار المشهد من النموذج: ${it.message}") }.getOrNull()
+                        ?: Art.parse(request).takeIf { Art.understands(request) }
                 }
                 control.checkpoint()
+                if (spec == null && !online) spec = Art.parse(userText)
                 withContext(Dispatchers.Main) {
-                    setText(cid, stateId, "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")
+                    setText(cid, stateId, if (spec != null) "أرسم «${Art.describe(spec!!)}» بالاستوديو الآن…" else "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")
                     link.showStudio()
                 }
+                val lineSize = AdomiPrefs.lineSize
+                if (spec != null) {
+                    val r = DrawingBridge.runArt(link.vm, spec!!, lineSize, control) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
+                    val unknown = Art.unknownWords(userText)
+                    val extra = buildString {
+                        if (r.strokesRefused > 0) append("\nرفض المحرك ${r.strokesRefused} خطاً.")
+                        if (r.fillsMissed > 0) append("\n${r.fillsMissed} تلويناً لم يكتمل.")
+                        if (unknown.isNotEmpty() && !online) append("\nكلمات ما أعرف أرسمها بعد بدون مزود: ${unknown.joinToString("، ")}. أضف مزوداً من الإعدادات أو اختر من: قطة، كلب، أرنب، دب، طائر، سمكة، ولد، بنت، بيت، شجرة، سيارة، قلعة، قارب، منطاد، قوس قزح.")
+                    }
+                    withContext(Dispatchers.Main) {
+                        setText(cid, stateId, "انتهى رسم «${r.title}» بأسلوب الأنمي: ${r.strokesDrawn} خطاً بحجم ${lineSize.toInt()} و${r.fillsDone} تلويناً على طبقتين (خطوط وألوان).$extra\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
+                    }
+                    return@launch "رسم ${r.title}"
+                }
+                // 3) طلب حر لا تغطيه المكتبة: المخطط القديم جزءاً جزءاً، ومكتبة أدومي احتياط إن فشل
                 val model = io.github.artcraftandroid.tooncraft.velro.draw.PlanModel { system, user, max ->
-                    AdomiClient.chat(pid, listOf(AiMessage("system", system), AiMessage("user", user)), useVision = false, maxTokens = max, temperature = 0.5f)
+                    AdomiClient.chat(pid, listOf(AiMessage("system", system + "\n" + io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.forPlanner()), AiMessage("user", user)), useVision = false, maxTokens = max, temperature = 0.5f)
                 }
                 val chars = io.github.artcraftandroid.tooncraft.velro.production.ProductionStore.mentioned((subject ?: "") + " " + request + " " + history(cid, 6).joinToString(" ") { it.text })
                 if (chars.isNotEmpty()) ErrorCenter.op("الذاكرة البصرية: ${chars.joinToString { it.name }}")
                 val memory = (AdomiMemory.asPrompt().take(1500) + chars.joinToString("") { "\n" + it.brief() }).take(3500)
-                val r = DrawingBridge.run(link.vm, model, request, if (memory.isBlank()) "" else "\nKnown facts about the user and their characters:$memory", control) { p, note ->
-                    TaskCenter.update(control.id, 0.05f + 0.95f * p, note)
+                val r = try {
+                    DrawingBridge.run(link.vm, model, request, if (memory.isBlank()) "" else "\nKnown facts about the user and their characters:$memory", control) { p, note ->
+                        TaskCenter.update(control.id, 0.05f + 0.95f * p, note)
+                    }
+                } catch (e: io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure) {
+                    ErrorCenter.op("فشل المخطط الحر، أرسم من المكتبة الذاتية: ${e.message}")
+                    val fb = Art.parse("$userText $request")
+                    withContext(Dispatchers.Main) { setText(cid, stateId, "النموذج ما رجّع خطة صالحة، فأرسم «${Art.describe(fb)}» من مكتبتي الذاتية…") }
+                    val rr = DrawingBridge.runArt(link.vm, fb, lineSize, control) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
+                    withContext(Dispatchers.Main) { setText(cid, stateId, "النموذج ما رجّع خطة صالحة (${e.message})، فرسمت «${rr.title}» من مكتبتي الذاتية: ${rr.strokesDrawn} خطاً و${rr.fillsDone} تلويناً.") }
+                    return@launch "رسم ${rr.title}"
                 }
                 val extra = buildString {
                     if (r.partsSkipped.isNotEmpty()) append("\nتجاوزت أجزاء لم يُرجع النموذج لها خطوطاً صالحة: ${r.partsSkipped.joinToString("، ")}.")

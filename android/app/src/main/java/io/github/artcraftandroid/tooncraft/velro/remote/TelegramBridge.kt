@@ -76,6 +76,11 @@ object TelegramBridge {
         if (enabled) { stop(); start() }
     }
 
+    /** عنوان خادم Bot API (الافتراضي الرسمي؛ يمكن وضع خادم بديل إن كان محجوباً). */
+    var apiBase: String
+        get() = sp.getString("api", null)?.takeIf { it.startsWith("https://") } ?: "https://api.telegram.org"
+        set(v) { sp.edit().putString("api", v.trim().ifBlank { "https://api.telegram.org" }).apply(); if (enabled) { stop(); start() } }
+
     fun unpair() { sp.edit().putLong("chat", 0L).apply(); newCode() }
 
     fun forget() { stop(); sp.edit().clear().apply(); status = "متوقف" }
@@ -87,6 +92,7 @@ object TelegramBridge {
         running = true
         job = scope.launch {
             var backoff = 2_000L
+            var reported = false
             status = if (pairedChat == 0L) "بانتظار الاقتران" else "متصل"
             while (isActive) {
                 try {
@@ -98,11 +104,14 @@ object TelegramBridge {
                         u.optJSONObject("message")?.let { handle(it) }
                     }
                     backoff = 2_000L
+                    if (reported) ErrorCenter.op("تيليغرام: عاد الاتصال")
+                    reported = false
                     status = if (pairedChat == 0L) "بانتظار الاقتران" else "متصل"
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (e: Throwable) {
-                    status = "انقطع الاتصال، إعادة المحاولة…"
-                    if (backoff >= 32_000L) ErrorCenter.record("تيليغرام", "فشل الاتصال ببوت تيليغرام", Severity.WARNING, hide(e.message ?: e.javaClass.simpleName), null)
+                    status = "تعذر الوصول لخادم تيليغرام، إعادة المحاولة…"
+                    // يُسجَّل الانقطاع مرة واحدة فقط حتى يعود الاتصال، لا مع كل محاولة
+                    if (backoff >= 16_000L && !reported) { reported = true; ErrorCenter.record("تيليغرام", "فشل الاتصال ببوت تيليغرام", Severity.WARNING, hide(e.message ?: e.javaClass.simpleName) + "\nإذا كان تيليغرام محجوباً في شبكتك، ضع عنوان خادم Bot API بديل في إعدادات تيليغرام.", null) }
                     delay(backoff); backoff = (backoff * 2).coerceAtMost(60_000L)
                 }
             }
@@ -175,7 +184,7 @@ object TelegramBridge {
         val t = token()
         if (t.isBlank()) throw IllegalStateException("لم يُحفظ رمز البوت")
         val body = params.entries.joinToString("&") { it.key + "=" + URLEncoder.encode(it.value, "UTF-8") }
-        val conn = URL("https://api.telegram.org/bot$t/$method").openConnection() as HttpURLConnection
+        val conn = URL("${apiBase.trimEnd('/')}/bot$t/$method").openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"; conn.doOutput = true
             conn.connectTimeout = 15_000; conn.readTimeout = readTimeout

@@ -45,9 +45,16 @@ object ModelCatalog {
                 is String -> m
                 else -> ""
             }
-            if (id.isNotBlank()) out.add(id.trim())
+            if (id.isNotBlank() && chatCapable(id)) out.add(id.trim())
         }
         return out.sortedBy { it.lowercase() }
+    }
+
+    /** يستبعد ما لا يعمل مع /chat/completions: نماذج الدُفعات والتضمين والصوت وتوليد الصور والإشراف. */
+    fun chatCapable(id: String): Boolean {
+        val l = id.lowercase()
+        if (l.endsWith(":batch")) return false
+        return listOf("embed", "whisper", "tts", "dall-e", "moderation", "rerank", "transcribe", "imagen", "-audio-", "text-to-speech", "stable-diffusion", "flux").none { it in l }
     }
 
     fun classify(code: Int): ProviderProblem = when (code) {

@@ -164,7 +164,8 @@ object AdomiTools {
         }
         val tool = st.tool
         if (tool != Tool.BRUSH && tool != Tool.ERASER) cmd.useTool(Tool.BRUSH)
-        if (weight != null) cmd.setBrushPx(weight.px * scale)
+        // حجم الخط ثابت حسب إعداد أدومي (الافتراضي 8 بكسل)؛ السماكة المطلوبة تغيّر الضغط فقط
+        cmd.setBrushPx(AdomiPrefs.lineSize)
         val w = weight ?: StrokeWeight.NORMAL
         val ink = StrokeShaper(scale, spacing = (2f * scale).coerceIn(1.5f, 4f)).let { sh ->
             // الأشكال الهندسية بضغط ثابت تقريباً (الأداة نفسها تحدد الشكل النهائي)

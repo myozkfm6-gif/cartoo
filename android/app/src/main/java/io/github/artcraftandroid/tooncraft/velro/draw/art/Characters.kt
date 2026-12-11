@@ -1,0 +1,259 @@
+package io.github.artcraftandroid.tooncraft.velro.draw.art
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** تعبير الوجه. */
+enum class Mood { HAPPY, CALM, SAD, SURPRISED, ANGRY }
+
+/**
+ * شخصيات كرتونية بنسب «تشيبي» محببة: رأس كبير (نحو نصف الطول)، عيون أنمي كبيرة بقزحية ملونة ولمعتين،
+ * خدود وردية، وجسم مبسط. الأصل منتصف القدمين، والطول نحو 200 وحدة عند المقياس 1.
+ * ترتيب الرسم من الخلف للأمام: الذيل ← الأرجل الخلفية ← الجسم ← الأذرع ← الأذنان الخلفيتان ← الرأس ← الوجه.
+ */
+object Characters {
+    private const val INK = Pen.INK
+    private const val WHITE = 0xFFFFFF
+    private const val BLUSH = 0xF7A8B8
+    private const val MOUTH = 0x9A3B3B
+    private const val PINK = 0xF6B3C2
+
+    /** عينا أنمي ونظرة وفم وخدود حول مركز الوجه ([cx],[cy])؛ [r] نصف عرض الوجه. */
+    fun face(p: Pen, cx: Float, cy: Float, r: Float, mood: Mood, iris: Int = 0x5B3A29, gap: Float = 0.42f, mouthY: Float = 0.42f, mouth: Boolean = true) {
+        val ex = r * gap; val ey = cy + r * 0.02f
+        val ew = r * 0.2f; val eh = r * 0.27f
+        for (side in listOf(-1f, 1f)) {
+            val x = cx + side * ex
+            when (mood) {
+                Mood.HAPPY -> {
+                    // عين مبتسمة مفتوحة: بياض، قزحية، بؤبؤ، لمعتان
+                    eye(p, x, ey, ew, eh, iris)
+                }
+                Mood.SAD -> {
+                    eye(p, x, ey + eh * 0.1f, ew, eh * 0.9f, iris)
+                    p.line(listOf(Pt(x - side * ew * 1.1f, ey - eh * 1.45f), Pt(x + side * ew * 0.9f, ey - eh * 1.15f)), wobble = 0f, structural = false)
+                    p.line(listOf(Pt(x + side * ew * 0.2f, ey + eh * 1.15f), Pt(x + side * ew * 0.35f, ey + eh * 1.7f)), colour = 0x7FC3EE, wobble = 0f, structural = false)
+                }
+                Mood.SURPRISED -> {
+                    eye(p, x, ey, ew * 1.05f, eh * 1.12f, iris, small = true)
+                    p.line(Pen.quad(Pt(x - ew, ey - eh * 1.6f), Pt(x, ey - eh * 2.1f), Pt(x + ew, ey - eh * 1.6f), 8), wobble = 0f, structural = false)
+                }
+                Mood.ANGRY -> {
+                    eye(p, x, ey + eh * 0.15f, ew, eh * 0.8f, iris)
+                    p.line(listOf(Pt(x - side * ew * 1.2f, ey - eh * 1.25f), Pt(x + side * ew * 0.9f, ey - eh * 0.75f)), wobble = 0f, structural = true)
+                }
+                Mood.CALM -> eye(p, x, ey, ew, eh * 0.95f, iris)
+            }
+            // خد وردي
+            p.ellipse(x + side * ew * 0.6f, ey + eh * 1.25f, ew * 0.75f, eh * 0.32f, fill = BLUSH, colour = BLUSH, wobble = 0f, n = 14)
+        }
+        val my = cy + r * mouthY
+        val mw = r * 0.16f
+        if (mouth) when (mood) {
+            Mood.HAPPY -> {
+                val pts = listOf(Pt(cx - mw, my - mw * 0.25f)) + Pen.quad(Pt(cx - mw, my - mw * 0.25f), Pt(cx, my + mw * 1.6f), Pt(cx + mw, my - mw * 0.25f), 10).drop(1)
+                p.shape(pts, fill = MOUTH, smooth = false, wobble = 0f)
+                p.ellipse(cx, my + mw * 0.45f, mw * 0.45f, mw * 0.22f, fill = 0xE86A7A, colour = 0xE86A7A, wobble = 0f, n = 10)
+            }
+            Mood.CALM -> p.line(Pen.quad(Pt(cx - mw * 0.8f, my), Pt(cx, my + mw * 0.6f), Pt(cx + mw * 0.8f, my), 8), wobble = 0f, structural = false)
+            Mood.SAD -> p.line(Pen.quad(Pt(cx - mw * 0.8f, my + mw * 0.4f), Pt(cx, my - mw * 0.3f), Pt(cx + mw * 0.8f, my + mw * 0.4f), 8), wobble = 0f, structural = false)
+            Mood.SURPRISED -> p.ellipse(cx, my + mw * 0.2f, mw * 0.45f, mw * 0.6f, fill = MOUTH, wobble = 0f, n = 14)
+            Mood.ANGRY -> p.line(listOf(Pt(cx - mw * 0.7f, my + mw * 0.2f), Pt(cx, my - mw * 0.05f), Pt(cx + mw * 0.7f, my + mw * 0.2f)), wobble = 0f, structural = false)
+        }
+    }
+
+    private fun eye(p: Pen, x: Float, y: Float, ew: Float, eh: Float, iris: Int, small: Boolean = false) {
+        p.ellipse(x, y, ew, eh, fill = WHITE, wobble = 0f, n = 20)
+        val ir = if (small) 0.55f else 0.78f
+        p.ellipse(x, y + eh * 0.12f, ew * ir, eh * ir * 0.92f, fill = iris, colour = INK, wobble = 0f, n = 18)
+        p.ellipse(x, y + eh * 0.18f, ew * ir * 0.5f, eh * ir * 0.48f, fill = 0x1E1414, colour = 0x1E1414, wobble = 0f, n = 14)
+        p.ellipse(x - ew * 0.3f, y - eh * 0.22f, ew * 0.26f, ew * 0.26f, fill = WHITE, colour = WHITE, wobble = 0f, n = 10)
+        p.ellipse(x + ew * 0.28f, y + eh * 0.38f, ew * 0.13f, ew * 0.13f, fill = WHITE, colour = WHITE, wobble = 0f, n = 8)
+    }
+
+    private fun legs(p: Pen, fur: Int, spread: Float, y0: Float, len: Float, w: Float) {
+        for (side in listOf(-1f, 1f)) {
+            val x = side * spread
+            p.shape(listOf(Pt(x - w, y0), Pt(x - w, -w * 0.6f), Pt(x - w * 0.2f, 0f), Pt(x + w * 1.1f, 0f), Pt(x + w, -w * 0.6f), Pt(x + w, y0)).map { Pt(it.x, it.y) }, fill = fur)
+        }
+    }
+
+    // ─────────────── الحيوانات ───────────────
+
+    fun cat(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xF2A65A, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("قطة") {
+            val dark = Palettes.shade(fur, 0.8f); val light = Palettes.mix(fur, WHITE, 0.6f)
+            // الذيل: شكل مغلق (منحنى خارجي ثم داخلي معكوس) حتى يتلون بالكامل، والجسم يحجب قاعدته
+            val outer = Pen.bez(Pt(20f, -24f), Pt(100f, -28f), Pt(106f, -118f), Pt(64f, -138f), 16)
+            val inner = Pen.bez(Pt(22f, -44f), Pt(84f, -44f), Pt(88f, -110f), Pt(60f, -126f), 16)
+            shape(outer + inner.reversed(), fill = fur, wobble = 0.2f)
+            ellipse(0f, -50f, 44f, 48f, fill = fur)                                                             // الجسم
+            ellipse(0f, -42f, 24f, 30f, fill = light, wobble = 0.2f)                                             // البطن
+            legs(this, fur, 20f, -20f, 20f, 11f)
+            for (side in listOf(-1f, 1f)) {                                                                     // الأذنان
+                shape(listOf(Pt(side * 56f, -150f), Pt(side * 62f, -206f), Pt(side * 18f, -178f)), fill = fur, smooth = false)
+                shape(listOf(Pt(side * 52f, -160f), Pt(side * 57f, -194f), Pt(side * 30f, -176f)), fill = PINK, colour = Palettes.shade(PINK, 0.8f), smooth = false, wobble = 0f)
+            }
+            val head = ellipsePts(0f, -140f, 70f, 58f)
+            shape(head, fill = fur)
+            // خطوط الفراء على الجبهة
+            for (dx in listOf(-10f, 0f, 10f)) line(listOf(Pt(dx, -196f), Pt(dx * 0.8f, -182f)), colour = dark, wobble = 0f, structural = false)
+            face(this, 0f, -138f, 70f, mood, iris = 0x6AAF4A)
+            shape(listOf(Pt(-6f, -122f), Pt(6f, -122f), Pt(0f, -115f)), fill = 0xF08A9C, smooth = false, wobble = 0f)   // الأنف
+            for (side in listOf(-1f, 1f)) for (k in 0..1) line(listOf(Pt(side * 40f, -118f + k * 9f), Pt(side * 78f, -124f + k * 14f)), colour = dark, wobble = 0f, structural = false)
+        }
+    }
+
+    fun dog(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xC98C58, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("كلب") {
+            val dark = Palettes.shade(fur, 0.72f); val light = Palettes.mix(fur, WHITE, 0.55f)
+            shape(listOf(Pt(30f, -52f), Pt(62f, -96f), Pt(76f, -92f), Pt(44f, -40f)), fill = fur)             // الذيل
+            ellipse(0f, -50f, 46f, 46f, fill = fur)
+            ellipse(0f, -44f, 26f, 28f, fill = light, wobble = 0.2f)
+            legs(this, fur, 22f, -18f, 20f, 12f)
+            shape(ellipsePts(0f, -140f, 68f, 60f), fill = fur)                                                    // الرأس
+            ellipse(-26f, -160f, 16f, 12f, fill = dark, wobble = 0.3f)                                            // بقعة
+            ellipse(0f, -112f, 32f, 22f, fill = light, wobble = 0.2f)                                             // الخطم
+            face(this, 0f, -150f, 68f, mood, iris = 0x6B4226, mouthY = 0.62f)
+            ellipse(0f, -124f, 11f, 8f, fill = 0x2E2620, wobble = 0f, n = 14)                                     // الأنف
+            ellipse(-3f, -127f, 3f, 2f, fill = WHITE, colour = WHITE, wobble = 0f, n = 8)
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 50f, -186f), Pt(side * 82f, -178f), Pt(side * 92f, -128f), Pt(side * 74f, -112f), Pt(side * 58f, -142f)), fill = dark)  // أذنان متدليتان
+        }
+    }
+
+    fun rabbit(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xF7F3EE, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("أرنب") {
+            ellipse(40f, -38f, 16f, 15f, fill = WHITE, wobble = 0.4f)                                             // الذيل
+            for (side in listOf(-1f, 1f)) {
+                shape(ellipsePts(side * 24f, -236f, 16f, 52f, rot = side * 0.15f), fill = fur)
+                shape(ellipsePts(side * 24f, -234f, 8f, 38f, rot = side * 0.15f), fill = PINK, colour = Palettes.shade(PINK, 0.8f), wobble = 0f)
+            }
+            ellipse(0f, -48f, 40f, 46f, fill = fur)
+            legs(this, fur, 18f, -16f, 18f, 12f)
+            shape(ellipsePts(0f, -140f, 62f, 56f), fill = fur)
+            face(this, 0f, -138f, 62f, mood, iris = 0xC0485C)
+            shape(listOf(Pt(-6f, -121f), Pt(6f, -121f), Pt(0f, -114f)), fill = 0xF08A9C, smooth = false, wobble = 0f)
+            shape(listOf(Pt(-6f, -104f), Pt(6f, -104f), Pt(6f, -94f), Pt(-6f, -94f)), fill = WHITE, smooth = false, wobble = 0f)   // السنّان
+            line(listOf(Pt(0f, -104f), Pt(0f, -94f)), wobble = 0f, structural = false)
+        }
+    }
+
+    fun bear(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0x9A6A44, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("دب") {
+            val light = Palettes.mix(fur, 0xF6E3C8, 0.6f)
+            ellipse(0f, -54f, 52f, 52f, fill = fur)
+            ellipse(0f, -48f, 30f, 32f, fill = light, wobble = 0.2f)
+            legs(this, fur, 24f, -18f, 22f, 14f)
+            for (side in listOf(-1f, 1f)) { ellipse(side * 50f, -190f, 22f, 22f, fill = fur); ellipse(side * 50f, -190f, 11f, 11f, fill = light, wobble = 0f) }
+            shape(ellipsePts(0f, -144f, 70f, 60f), fill = fur)
+            ellipse(0f, -114f, 28f, 20f, fill = light, wobble = 0.2f)
+            face(this, 0f, -152f, 70f, mood, iris = 0x3E2A1E, mouthY = 0.6f)
+            ellipse(0f, -126f, 10f, 7f, fill = 0x2E2620, wobble = 0f, n = 14)
+        }
+    }
+
+    fun bird(p: Pen, x: Float, y: Float, s: Float, feather: Int = 0x5BA8E0, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("طائر") {
+            for (side in listOf(-1f, 1f)) { line(listOf(Pt(side * 10f, -24f), Pt(side * 10f, 0f)), colour = 0xE09A3A, wobble = 0f); line(listOf(Pt(side * 10f, 0f), Pt(side * 18f, 0f)), colour = 0xE09A3A, wobble = 0f) }
+            shape(listOf(Pt(44f, -50f), Pt(82f, -62f), Pt(76f, -40f), Pt(84f, -30f), Pt(44f, -36f)), fill = Palettes.shade(feather, 0.85f))   // الذيل
+            shape(ellipsePts(0f, -66f, 52f, 46f), fill = feather)
+            ellipse(-6f, -52f, 30f, 26f, fill = Palettes.mix(feather, WHITE, 0.6f), wobble = 0.2f)
+            shape(listOf(Pt(10f, -70f), Pt(40f, -86f), Pt(46f, -60f), Pt(18f, -54f)), fill = Palettes.shade(feather, 0.85f))        // الجناح
+            face(this, -10f, -78f, 40f, mood, iris = 0x2E2620, gap = 0.5f, mouth = false)
+            shape(listOf(Pt(-38f, -72f), Pt(-58f, -64f), Pt(-38f, -58f)), fill = 0xF2A93B, smooth = false, wobble = 0f)            // المنقار
+            line(listOf(Pt(-2f, -112f), Pt(-6f, -126f)), wobble = 0f, structural = false); line(listOf(Pt(4f, -112f), Pt(8f, -124f)), wobble = 0f, structural = false)
+        }
+    }
+
+    fun fish(p: Pen, x: Float, y: Float, s: Float, scale: Int = 0xF28B45, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("سمكة") {
+            shape(listOf(Pt(50f, -60f), Pt(96f, -92f), Pt(88f, -60f), Pt(96f, -28f)), fill = Palettes.shade(scale, 0.85f))
+            shape(listOf(Pt(-8f, -96f), Pt(16f, -118f), Pt(30f, -92f)), fill = Palettes.shade(scale, 0.85f))
+            shape(ellipsePts(0f, -60f, 64f, 40f), fill = scale)
+            for (k in 0..2) line(Pen.quad(Pt(6f + k * 14f, -84f), Pt(16f + k * 14f, -60f), Pt(6f + k * 14f, -36f), 8), colour = Palettes.shade(scale, 0.75f), wobble = 0f, structural = false)
+            face(this, -28f, -64f, 36f, mood, iris = 0x2E5A8A, gap = 0.4f, mouthY = 0.75f)
+        }
+    }
+
+    // ─────────────── البشر ───────────────
+
+    fun person(p: Pen, x: Float, y: Float, s: Float, girl: Boolean, shirt: Int = 0x4FA3D9, hair: Int = 0x4A3226, skin: Int = 0xF6D3B3, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named(if (girl) "بنت" else "ولد") {
+            val pants = if (girl) shirt else 0x3E4E7A
+            // الشعر الخلفي الطويل للبنت
+            if (girl) {
+                shape(listOf(Pt(-60f, -210f), Pt(-74f, -150f), Pt(-70f, -100f), Pt(-46f, -96f), Pt(46f, -96f), Pt(70f, -100f), Pt(74f, -150f), Pt(60f, -210f)), fill = hair)
+                // بذور صريحة على جانبي الوجه: هي الأجزاء التي تبقى ظاهرة بعد أن يحجب الرأس الوسط
+                seed(hair, 6000f, Pt(-66f, -130f), Pt(-64f, -112f), Pt(-68f, -150f))
+                seed(hair, 6000f, Pt(66f, -130f), Pt(64f, -112f), Pt(68f, -150f))
+            }
+            // الساقان والحذاء
+            for (side in listOf(-1f, 1f)) {
+                shape(listOf(Pt(side * 18f - 9f, -50f), Pt(side * 18f - 9f, -12f), Pt(side * 18f + 9f, -12f), Pt(side * 18f + 9f, -50f)), fill = if (girl) skin else pants, smooth = false, wobble = 0.2f)
+                shape(listOf(Pt(side * 18f - 12f, -14f), Pt(side * 18f - 12f, 0f), Pt(side * 18f + 14f, 0f), Pt(side * 18f + 12f, -14f)), fill = 0x7A4A32, wobble = 0.2f)
+            }
+            // الجسم: فستان أو قميص
+            if (girl) shape(listOf(Pt(-24f, -104f), Pt(-46f, -44f), Pt(46f, -44f), Pt(24f, -104f)), fill = shirt)
+            else {
+                shape(listOf(Pt(-28f, -60f), Pt(-28f, -44f), Pt(28f, -44f), Pt(28f, -60f)), fill = pants, smooth = false)
+                shape(listOf(Pt(-30f, -106f), Pt(-32f, -58f), Pt(32f, -58f), Pt(30f, -106f)), fill = shirt)
+            }
+            // الذراعان
+            for (side in listOf(-1f, 1f)) {
+                shape(listOf(Pt(side * 26f, -102f), Pt(side * 48f, -74f), Pt(side * 44f, -66f), Pt(side * 22f, -88f)), fill = shirt)
+                ellipse(side * 48f, -66f, 8f, 8f, fill = skin, wobble = 0f, n = 12)
+            }
+            // الرقبة والرأس
+            shape(listOf(Pt(-8f, -112f), Pt(-8f, -100f), Pt(8f, -100f), Pt(8f, -112f)), fill = skin, smooth = false, wobble = 0f)
+            shape(ellipsePts(0f, -168f, 58f, 60f), fill = skin)
+            // الغرة الأمامية (تحجب الجبهة)
+            val bangs = listOf(Pt(-62f, -160f), Pt(-60f, -206f), Pt(-30f, -232f), Pt(10f, -236f), Pt(48f, -222f), Pt(64f, -184f), Pt(62f, -160f), Pt(48f, -178f), Pt(30f, -190f), Pt(18f, -176f), Pt(4f, -192f), Pt(-14f, -180f), Pt(-30f, -194f), Pt(-44f, -176f))
+            shape(bangs, fill = hair)
+            line(listOf(Pt(-20f, -226f), Pt(-8f, -206f)), colour = Palettes.mix(hair, WHITE, 0.4f), wobble = 0f, structural = false)
+            if (girl) { ellipse(-52f, -200f, 12f, 9f, fill = 0xF25C7A, wobble = 0f, n = 12); ellipse(-40f, -206f, 10f, 8f, fill = 0xF25C7A, wobble = 0f, n = 12) }
+            face(this, 0f, -158f, 58f, mood, iris = if (girl) 0x5B7FC4 else 0x6B4226)
+        }
+    }
+
+    /** أدومي: روبوت صغير ودود بلون ڤيلرو البرتقالي. */
+    fun adomi(p: Pen, x: Float, y: Float, s: Float, mood: Mood = Mood.HAPPY) = p.at(x, y, s) {
+        named("أدومي") {
+            val orange = 0xF28B45; val cream = 0xF0E8DC
+            line(listOf(Pt(0f, -196f), Pt(0f, -222f)), wobble = 0f)
+            ellipse(0f, -226f, 9f, 9f, fill = 0xFFE27A, wobble = 0f, n = 12)
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 30f, -14f), Pt(side * 30f, 0f), Pt(side * 10f, 0f), Pt(side * 10f, -14f)), fill = 0x34373D, smooth = false, wobble = 0f)
+            shape(listOf(Pt(-42f, -96f), Pt(-46f, -26f), Pt(-30f, -12f), Pt(30f, -12f), Pt(46f, -26f), Pt(42f, -96f)), fill = orange)
+            ellipse(0f, -56f, 18f, 18f, fill = cream, wobble = 0f)
+            Props.heart(this, 0f, -45f, 0.28f)
+            for (side in listOf(-1f, 1f)) shape(ellipsePts(side * 56f, -70f, 12f, 26f, rot = side * 0.3f), fill = orange)
+            shape(ellipsePts(0f, -148f, 66f, 54f), fill = orange)
+            shape(ellipsePts(0f, -146f, 52f, 38f), fill = 0x22252B, colour = 0x22252B)
+            // عينان مضيئتان
+            for (side in listOf(-1f, 1f)) {
+                if (mood == Mood.HAPPY) line(Pen.quad(Pt(side * 22f - 10f, -146f), Pt(side * 22f, -160f), Pt(side * 22f + 10f, -146f), 8), colour = 0x7FE0F0, wobble = 0f)
+                else ellipse(side * 22f, -150f, 8f, 11f, fill = 0x7FE0F0, colour = 0x7FE0F0, wobble = 0f, n = 12)
+            }
+            line(Pen.quad(Pt(-10f, -128f), Pt(0f, -120f), Pt(10f, -128f), 6), colour = 0x7FE0F0, wobble = 0f)
+        }
+    }
+
+    /** أنواع الشخصيات المعروفة لمؤلف المشهد. */
+    fun draw(p: Pen, kind: String, x: Float, y: Float, s: Float, colour: Int?, mood: Mood, flip: Boolean) {
+        when (kind) {
+            "cat" -> cat(p, x, y, s, colour ?: 0xF2A65A, mood, flip)
+            "dog" -> dog(p, x, y, s, colour ?: 0xC98C58, mood, flip)
+            "rabbit" -> rabbit(p, x, y, s, colour ?: 0xF7F3EE, mood, flip)
+            "bear" -> bear(p, x, y, s, colour ?: 0x9A6A44, mood, flip)
+            "bird" -> bird(p, x, y, s, colour ?: 0x5BA8E0, mood, flip)
+            "fish" -> fish(p, x, y, s, colour ?: 0xF28B45, mood, flip)
+            "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, mood = mood, flip = flip)
+            "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, mood = mood, flip = flip)
+            "adomi" -> adomi(p, x, y, s, mood)
+        }
+    }
+
+    @Suppress("unused") private fun arc(cx: Float, cy: Float, r: Float, a0: Float, a1: Float, n: Int = 10) =
+        List(n + 1) { i -> val a = a0 + (a1 - a0) * i / n; Pt(cx + r * cos(a), cy + r * sin(a)) }
+    @Suppress("unused") private val TAU = 2f * PI.toFloat() + 0f * sin(0f)
+}

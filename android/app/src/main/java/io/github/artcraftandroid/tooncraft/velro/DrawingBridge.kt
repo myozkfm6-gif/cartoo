@@ -8,6 +8,10 @@ import io.github.artcraftandroid.tooncraft.velro.draw.PartPlan
 import io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure
 import io.github.artcraftandroid.tooncraft.velro.draw.PlanModel
 import io.github.artcraftandroid.tooncraft.velro.draw.StrokeShaper
+import io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
+import io.github.artcraftandroid.tooncraft.velro.draw.art.Composition
+import io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec
+import io.github.artcraftandroid.tooncraft.velro.draw.art.toPlan
 import kotlinx.coroutines.delay
 
 /** ملخص ما رُسم فعلاً على اللوحة (لا ما خُطط فقط). */
@@ -79,7 +83,7 @@ object DrawingBridge {
                 for ((k, ps) in plan.strokes.withIndex()) {
                     control.checkpoint()
                     setColour(ps.colour)
-                    setBrushPx(ps.weight.px * scale)
+                    setBrushPx(if (ps.weight == io.github.artcraftandroid.tooncraft.velro.draw.StrokeWeight.THIN) AdomiPrefs.lineSize * 0.6f else AdomiPrefs.lineSize)
                     val ink = shaper.shape(ps.points, ps.weight)
                     if (ink.size < 2) { refused++; continue }
                     val out = stroke(ink)
@@ -115,6 +119,80 @@ object DrawingBridge {
             ErrorCenter.op("انتهى الرسم: $drawn ضربة، $filled تعبئة، خطوات التراجع ${st.undoSteps}")
             report(1f, "انتهى")
             DrawReport(outline.title, outline.parts.size, skipped, drawn, refused, filled, missed)
+        }
+    }
+
+    /**
+     * يرسم مشهداً من مكتبة أدومي الفنية (بلا أي نموذج ذكاء): يؤلف المشهد بقياس اللوحة الحقيقي، يرسم
+     * الخطوط مجموعةً مجموعة (خلفية، ثم الأشياء، ثم الشخصيات) بحجم خط ثابت، ثم يلوّن المناطق التي
+     * تحقق المؤلف مسبقاً من أنها مغلقة. الخطوط على طبقة «خطوط» وهي مرجع التلوين، والألوان تحتها.
+     */
+    suspend fun runArt(
+        vm: CanvasViewModel,
+        spec: SceneSpec,
+        lineSize: Float,
+        control: TaskControl,
+        report: (Float, String) -> Unit,
+    ): DrawReport {
+        val cmd = StudioCommands(vm)
+        return cmd.exclusive {
+            report(0.02f, "تجهيز لوحة الرسم")
+            ensureCanvas(spec.title) { control.checkpoint() }
+            var st = state()
+            if (st.playing) throw StudioException("التشغيل يعمل في الاستوديو. أوقفه ثم أعد الطلب.")
+            val w = st.canvasWidth.toFloat()
+            val h = st.canvasHeight.toFloat()
+            if (w < 16f || h < 16f) throw StudioException("أبعاد اللوحة غير صالحة (${w.toInt()}×${h.toInt()}).")
+            val scale = w / 1000f
+            report(0.04f, "أدومي يؤلف المشهد")
+            val comp: Composition = Composer.compose(spec, 1000f, 1000f * h / w)
+            control.checkpoint()
+            val shaper = StrokeShaper(scale, spacing = (2.0f * scale).coerceIn(1.5f, 4f))
+            val name = Composer.describe(comp.spec).take(30)
+            val colours = addLayer("ألوان - $name".take(40))
+            val lines = addLayer("خطوط - $name".take(40))
+            setFillReference(lines, true)
+            selectLayer(lines)
+            useTool(Tool.BRUSH).also { if (!it.ok) throw StudioException("تعذر اختيار الفرشاة.") }
+            setBrushPx(lineSize)
+            val total = comp.groups.sumOf { it.strokes.size }.coerceAtLeast(1)
+            var drawn = 0
+            var refused = 0
+            var lastColour = Int.MIN_VALUE
+            for (g in comp.groups) {
+                for (s in g.strokes) {
+                    control.checkpoint()
+                    if (s.colour != lastColour) { setColour(s.colour); lastColour = s.colour }
+                    val plan = s.toPlan()
+                    val ink = shaper.shape(plan.points, plan.weight)
+                    if (ink.size < 2) { refused++; continue }
+                    if (stroke(ink).ok) drawn++ else refused++
+                    if ((drawn + refused) % 4 == 0) report(0.05f + 0.7f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
+                    delay(4)
+                }
+            }
+            if (drawn == 0) throw StudioException("رفض المحرك كل الخطوط ($refused). أعد فتح الاستوديو وحاول مرة ثانية.")
+            var filled = 0
+            var missed = 0
+            if (comp.fills.isNotEmpty()) {
+                selectLayer(colours)
+                useTool(Tool.FILL)
+                for ((k, f) in comp.fills.withIndex()) {
+                    control.checkpoint()
+                    setColour(f.colour)
+                    val (x, y) = shaper.toCanvas(f.at.x, f.at.y)
+                    if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else missed++
+                    if (k % 3 == 0) report(0.76f + 0.22f * (k + 1) / comp.fills.size, "ألوّن «${f.group}»: ${k + 1} من ${comp.fills.size}")
+                    delay(6)
+                }
+                useTool(Tool.BRUSH)
+                selectLayer(lines)
+            }
+            save()
+            st = state()
+            ErrorCenter.op("انتهى الرسم الذاتي: $drawn خطاً، $filled تلويناً، خطوات التراجع ${st.undoSteps}")
+            report(1f, "انتهى")
+            DrawReport(name, comp.groups.size, emptyList(), drawn, refused, filled, missed + comp.skippedFills)
         }
     }
 }

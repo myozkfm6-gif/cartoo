@@ -2,4 +2,5 @@
 <!-- The files the app hands out: exported project files, copied into the cache first. -->
 <paths>
     <cache-path name="export" path="export/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,6 +30,49 @@ object AdomiClient {
         maxTokens: Int = 1200,
         temperature: Float = AdomiPrefs.temperature,
         onDelta: (String) -> Unit = {},
+    ): String {
+        var msgs = messages
+        var tokens = maxTokens
+        var vision = useVision
+        var attempt = 0
+        while (true) {
+            var got = false
+            try {
+                return chatOnce(providerId, msgs, vision, tokens, temperature) { got = true; onDelta(it) }
+            } catch (e: AiException) {
+                if (got || attempt >= 2) throw if (e.message.orEmpty().startsWith("NET: ")) AiException(e.message!!.removePrefix("NET: "), e.code) else e
+                val m = e.message.orEmpty()
+                when {
+                    // رصيد غير كافٍ لأقصى طول: يُعاد الطلب بطول أقصر يقدر عليه الرصيد
+                    e.code == 402 -> {
+                        val afford = Regex("afford (\\d+)").find(m)?.groupValues?.get(1)?.toIntOrNull()
+                        val next = (afford?.minus(30) ?: (tokens / 3)).coerceAtMost(tokens - 1)
+                        if (next < 120) throw AiException("رصيد حسابك عند المزوّد لا يكفي. أضف رصيداً أو اختر نموذجاً مجانياً.\n(${m.take(160)})", 402)
+                        ErrorCenter.op("رصيد قليل: أعدت الطلب بطول $next بدل $tokens")
+                        tokens = next
+                    }
+                    // النموذج لا يقرأ الصور: يُعاد الطلب بلا صور مع ملاحظة بدل إفشال المحادثة
+                    m.contains("image input", true) || m.contains("does not support image", true) || m.contains("vision", true) && e.code in 400..404 -> {
+                        if (msgs.none { it.images.isNotEmpty() }) throw e
+                        msgs = msgs.map { if (it.images.isEmpty()) it else it.copy(images = emptyList(), text = it.text + "\n[أرفق المستخدم صورة لكن النموذج الحالي لا يقرأ الصور. أخبره بلطف أن يختار نموذج رؤية من الإعدادات.]") }
+                        vision = false
+                        ErrorCenter.op("النموذج لا يقرأ الصور: أعدت الطلب بلا صور")
+                    }
+                    e.code in 500..599 || e.code == 0 && m.startsWith("NET:") -> { kotlinx.coroutines.delay(1500L * (attempt + 1)) }
+                    else -> throw e
+                }
+                attempt++
+            }
+        }
+    }
+
+    private suspend fun chatOnce(
+        providerId: String,
+        messages: List<AiMessage>,
+        useVision: Boolean,
+        maxTokens: Int,
+        temperature: Float,
+        onDelta: (String) -> Unit,
     ): String = withContext(Dispatchers.IO) {
         val norm = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(AdomiPrefs.baseUrl(providerId))
         val base = norm.url ?: throw AiException("عنوان الخدمة غير صالح: ${norm.error}")
@@ -103,6 +147,10 @@ object AdomiClient {
             throw AiException("لا يوجد اتصال بالإنترنت أو عنوان الخدمة غير صحيح.")
         } catch (e: SocketTimeoutException) {
             throw AiException("انتهت مهلة الاتصال بالخدمة. أعد المحاولة.")
+        } catch (e: java.io.IOException) {
+            // انقطاع مؤقت (تبديل الشبكة، شاشة مقفلة…): يُعاد الطلب تلقائياً في chat()
+            if (!currentCoroutineContext().isActive) throw e
+            throw AiException("NET: انقطع الاتصال بالخدمة (${e.message ?: e.javaClass.simpleName}). تحقق من الإنترنت وأعد المحاولة.")
         } finally {
             handle?.dispose()
             runCatching { conn.disconnect() }
@@ -112,6 +160,7 @@ object AdomiClient {
     private fun explain(code: Int, body: String): String {
         val detail = runCatching { JSONObject(body).optJSONObject("error")?.optString("message").orEmpty() }.getOrDefault("")
         val base = when (code) {
+            402 -> "رصيد حسابك عند المزوّد لا يكفي لهذا الطلب."
             400 -> "الطلب غير صالح (قد لا يدعم هذا النموذج الصور أو الحجم المطلوب)."
             401, 403 -> "المفتاح غير صحيح أو لا يملك صلاحية. تحقق من مفتاح API."
             404 -> "النموذج أو العنوان غير موجود. تحقق من اسم النموذج وعنوان الخدمة."
