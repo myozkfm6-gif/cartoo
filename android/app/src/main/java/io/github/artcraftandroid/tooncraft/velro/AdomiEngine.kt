@@ -139,10 +139,22 @@ object AdomiEngine {
             // سؤال عن الرسم ← معرفة؛ وصف مشهد بلا سؤال ← رسم
             val asks = Regex("(^|\\s)(كيف|شلون|شنو|ليش|لماذا|علمني|اشرح|نصيحه|نصائح|طريقه|how|what|why|tips|explain)(\\s|$)|[؟?]").containsMatchIn(Art.norm(text) + (if (text.contains('؟') || text.contains('?')) " ?" else ""))
             if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
+            // أوامر الاستوديو المفهومة بلا مزود: تراجع، لون، حجم، أداة، طبقات، تشغيل، حفظ...
+            val offline = if (asks) emptyList() else io.github.artcraftandroid.tooncraft.velro.tools.OfflineCommands.parse(text)
+            if (offline.isNotEmpty() && studio != null) {
+                val sensitive = AdomiTools.needsConfirm(offline)
+                val now = offline - sensitive.toSet()
+                if (sensitive.isNotEmpty()) {
+                    pendingCmds = cid to sensitive
+                    addMsg(cid, ChatMsg(UUID.randomUUID().toString(), "assistant", "⚠ هذا أمر يحتاج تأكيدك: ${sensitive.joinToString("، ") { io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.spec(it.name)?.ar + " " + it.args.joinToString(" ") }}. اكتب «نعم» للتنفيذ أو أي شيء آخر للإلغاء.", System.currentTimeMillis()))
+                }
+                if (now.isNotEmpty()) runTools(cid, now, false, "تمام، نفذت بدون مزود:")
+                persist(); return
+            }
             val small = smallTalk(Art.norm(text))
             val reply = if (small != null && topic == null) small
             else if (topic != null) "📘 ${topic.title}\n\n${topic.body}\n\n(أجبتك من معرفتي الفنية بدون مزود. للمحادثة الحرة أضف مزوداً من إعدادات النموذج.)"
-            else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• اسألني عن الرسم: الوجه، الشعر، الجسم، الملابس، الحيوانات، الألوان والإضاءة، الخلفيات، التكوين، الحركة، مزامنة الفم، الخطوط، وطريقة استعمال أدوات الاستوديو.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
+            else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• أتحكم بالاستوديو حتى بدون مزود: «تراجع»، «غير اللون للأحمر»، «حجم الفرشاة 12»، «الممحاة»، «أضف طبقة»، «اخفي الطبقة 2»، «شغل الحركة»، «احفظ».\n• اسألني عن الرسم: الوجه، الشعر، الجسم، الملابس، الحيوانات، الألوان والإضاءة، الخلفيات، التكوين، الحركة، مزامنة الفم، الخطوط، وطريقة استعمال أدوات الاستوديو.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
             addMsg(cid, ChatMsg(replyId, "assistant", reply, System.currentTimeMillis()))
             persist(); return
         }
