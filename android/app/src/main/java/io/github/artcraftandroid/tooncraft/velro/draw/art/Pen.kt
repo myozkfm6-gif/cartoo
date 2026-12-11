@@ -26,7 +26,7 @@ data class Pt(val x: Float, val y: Float) {
 data class ArtStroke(val points: List<Pt>, val colour: Int, val structural: Boolean, val group: String)
 
 /** بذرة تلوين: اللون، ونقاط مرشحة داخل المنطقة بالترتيب، وأكبر مساحة مقبولة (لكشف التسرب). */
-data class FillSeed(val colour: Int, val candidates: List<Pt>, val maxArea: Float, val group: String, val minArea: Float = 6f, val spread: Boolean = false)
+data class FillSeed(val colour: Int, val candidates: List<Pt>, val maxArea: Float, val group: String, val minArea: Float = 6f, val spread: Boolean = false, val poly: List<Pt>? = null)
 
 /**
  * قلم مكتبة أدومي. كل شكل مغلق يُضاف بـ [occlude] يحجب ما رُسم قبله: الخطوط التي خلفه تُقص عند حافته
@@ -90,7 +90,7 @@ class Pen(val width: Float, val height: Float, seed: Int) {
         val area = abs(polyArea(poly))
         if (area < 8f) return
         val c = interiorPoints(poly)
-        fills.add(FillSeed(colour, extra.map { map(it) } + c, area * 1.6f + 60f, group))
+        fills.add(FillSeed(colour, extra.map { map(it) } + c, area * 1.6f + 60f, group, poly = poly))
     }
 
     /** بذرة تلوين بنقاط محلية وحد مساحة محلي (يُحوَّلان حسب المقياس الحالي). */
@@ -116,7 +116,8 @@ class Pen(val width: Float, val height: Float, seed: Int) {
             for (piece in clip(s.points, poly)) if (piece.size >= 2 && length(piece) > 1.5f) out.add(s.copy(points = piece))
         }
         strokes.clear(); strokes.addAll(out)
-        val keep = fills.map { f -> f.copy(candidates = f.candidates.filter { !inside(it, poly) }) }.filter { it.candidates.isNotEmpty() }
+        // البذرة التي تعرف شكلها تبقى حتى لو حُجبت كل نقاطها: يلوّن بها محلل الجيوب ما يظهر من شكلها
+        val keep = fills.map { f -> f.copy(candidates = f.candidates.filter { !inside(it, poly) }) }.filter { it.candidates.isNotEmpty() || it.poly != null }
         fills.clear(); fills.addAll(keep)
     }
 

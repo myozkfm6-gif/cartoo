@@ -59,6 +59,9 @@ class ArtLibraryTest {
         "room_day" to "ولد في غرفة نوم وقت النهار",
         "forest_sunset_fox" to "غابة وقت الغروب فيها ثعلب وطائر",
         "farm_animals" to "قرية فيها خروف وبطة وأسد",
+        "river_waterfall" to "نهر وشلال وبطتين وشجرة",
+        "rain_city" to "مدينة ممطرة وبنت",
+        "river_sunset_deer" to "شلال وقت الغروب وثعلب",
     )
 
     @Test fun every_scene_is_composed_with_closed_coloured_regions() {
@@ -126,5 +129,18 @@ class ArtLibraryTest {
     fun the_forest_has_trees_even_when_none_were_asked_for() {
         val c = Composer.compose(Composer.parse("دب في غابة"))
         assertTrue(c.groups.any { it.name.contains("صنوبر") })
+    }
+
+    @Test
+    fun rivers_and_weather_are_understood_and_drawn() {
+        val r = Composer.parse("ارسم نهر وشلال بالغابة")
+        assertEquals(Backdrop.RIVER, r.backdrop)
+        assertEquals(Weather.RAIN, Composer.parse("مدينة ممطرة").weather)
+        assertEquals(Weather.SNOWFALL, Composer.parse("ثلج وكلب").weather)
+        assertEquals(Weather.CLEAR, Composer.parse("غرفة ممطرة").weather)
+        assertEquals(Weather.RAIN, Composer.parseSpec("SCENE river day\nWEATHER rain\nITEM duck 2", "x", 1)!!.weather)
+        val c = Composer.compose(r)
+        assertTrue(c.groups.any { it.name == "النهر" } && c.groups.any { it.name == "الشلال" })
+        assertTrue(Composer.compose(Composer.parse("مدينة ممطرة")).groups.any { it.name == "المطر" })
     }
 }

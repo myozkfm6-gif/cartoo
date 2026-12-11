@@ -7,7 +7,7 @@ import kotlin.math.max
 data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY)
 
 /** وصف المشهد: الخلفية، الوقت، والعناصر. */
-data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int)
+data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR)
 
 /** مجموعة ضربات وتلوينات مسماة (ترسم معاً ويُبلغ عنها كخطوة). */
 data class ArtGroup(val name: String, val strokes: List<ArtStroke>)
@@ -78,6 +78,7 @@ object Composer {
         "cloud" to listOf("غيمه", "غيوم", "سحاب", "سحابه", "cloud", "clouds"),
     )
     private val backdrops = mapOf(
+        Backdrop.RIVER to listOf("نهر", "انهار", "شلال", "شلالات", "جدول", "ساقيه", "river", "waterfall", "stream", "creek"),
         Backdrop.SEA to listOf("بحر", "شاطئ", "شاطي", "بحيره", "محيط", "sea", "beach", "ocean", "lake"),
         Backdrop.CITY to listOf("مدينه", "مدن", "شارع", "عماره", "عمارات", "city", "street", "town"),
         Backdrop.FOREST to listOf("غابه", "غابات", "forest", "woods", "jungle"),
@@ -93,6 +94,10 @@ object Composer {
     private val times = mapOf(
         TimeOfDay.NIGHT to listOf("ليل", "ليلي", "ليليه", "مساء", "قمر", "نجوم", "night", "moon", "stars", "evening"),
         TimeOfDay.SUNSET to listOf("غروب", "شروق", "مغرب", "عصر", "sunset", "sunrise", "dusk", "dawn"),
+    )
+    private val weathers = mapOf(
+        Weather.RAIN to listOf("مطر", "ممطر", "ممطره", "امطار", "تمطر", "مطري", "rain", "rainy", "raining", "storm"),
+        Weather.SNOWFALL to listOf("يتساقط", "تساقط", "ثلجي", "snowing", "snowfall", "snowflakes"),
     )
     private val moods = mapOf(
         Mood.SAD to listOf("حزين", "حزينه", "زعلان", "زعلانه", "يبكي", "sad", "crying"),
@@ -115,6 +120,7 @@ object Composer {
         fun match(map: Map<String, List<String>>, w: String) = map.entries.firstOrNull { (_, l) -> stem(w).any { it in l } }?.key
         var backdrop: Backdrop? = null
         var time = TimeOfDay.DAY
+        var weather = Weather.CLEAR
         var mood = Mood.HAPPY
         val items = LinkedHashMap<String, ItemSpec>()
         var pendingCount = 1
@@ -126,6 +132,7 @@ object Composer {
             variants.firstNotNullOfOrNull { numbers[it] ?: it.toIntOrNull()?.takeIf { n -> n in 2..6 } }?.let { pendingCount = it; continue }
             backdrops.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { if (backdrop == null || backdrop == Backdrop.MEADOW) backdrop = it.key }
             times.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { time = it.key }
+            weathers.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { weather = it.key }
             moods.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { mood = it.key }
             if (variants.any { it in setOf("كبير", "كبيره", "ضخم", "عملاق", "big", "huge", "giant") }) big = true
             if (variants.any { it in setOf("صغير", "صغيره", "صغار", "small", "little", "tiny") }) small = true
@@ -154,7 +161,11 @@ object Composer {
         if (("cactus" in items || "pyramid" in items) && backdrop == null) backdrop = Backdrop.DESERT
         if ("star" in items && time == TimeOfDay.DAY && backdrop != Backdrop.SPACE) time = TimeOfDay.NIGHT
         val withMood = items.values.map { if (it.kind in characters) it.copy(mood = mood) else it }
-        return SceneSpec(backdrop ?: Backdrop.MEADOW, time, withMood, text.trim().take(40), seed)
+        val bd = backdrop ?: Backdrop.MEADOW
+        // الشتاء يتساقط فيه الثلج، والمطر لا يكون في الفضاء ولا داخل الغرفة
+        if (bd == Backdrop.SNOW && weather == Weather.CLEAR) weather = Weather.SNOWFALL
+        if (bd == Backdrop.SPACE || bd == Backdrop.ROOM) weather = Weather.CLEAR
+        return SceneSpec(bd, time, withMood, text.trim().take(40), seed, weather)
     }
 
     /**
@@ -163,7 +174,7 @@ object Composer {
      * ITEM <kind> [count] [#RRGGBB|colour name] [big|small] [happy|sad|surprised|angry|calm]
      */
     fun parseSpec(reply: String, fallbackTitle: String, seed: Int): SceneSpec? {
-        var bd: Backdrop? = null; var time = TimeOfDay.DAY
+        var bd: Backdrop? = null; var time = TimeOfDay.DAY; var weather = Weather.CLEAR
         val items = ArrayList<ItemSpec>()
         val known = characters.keys + props.keys
         for (line0 in reply.lines()) {
@@ -173,6 +184,7 @@ object Composer {
                     bd = parts.getOrNull(1)?.let { n -> Backdrop.entries.firstOrNull { it.name.equals(n, true) } } ?: bd
                     time = parts.getOrNull(2)?.let { n -> TimeOfDay.entries.firstOrNull { it.name.equals(n, true) } } ?: time
                 }
+                "WEATHER" -> weather = parts.getOrNull(1)?.let { n -> when (n.lowercase()) { "rain" -> Weather.RAIN; "snow", "snowfall" -> Weather.SNOWFALL; else -> Weather.CLEAR } } ?: weather
                 "ITEM" -> {
                     val kind = parts.getOrNull(1)?.lowercase() ?: continue
                     if (kind !in known) continue
@@ -193,13 +205,17 @@ object Composer {
             }
         }
         if (bd == null && items.isEmpty()) return null
-        return SceneSpec(bd ?: Backdrop.MEADOW, time, items, fallbackTitle.take(40), seed)
+        val b = bd ?: Backdrop.MEADOW
+        if (b == Backdrop.SNOW && weather == Weather.CLEAR) weather = Weather.SNOWFALL
+        if (b == Backdrop.SPACE || b == Backdrop.ROOM) weather = Weather.CLEAR
+        return SceneSpec(b, time, items, fallbackTitle.take(40), seed, weather)
     }
 
     /** تعليمات للنموذج لكتابة وصف المشهد. */
     fun specPrompt(): String = """You choose the composition of a 2D anime-style picture. A drawing engine draws everything; you only pick from its library.
 Reply ONLY with lines, no other text:
-SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room> <day|sunset|night>
+SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room|river> <day|sunset|night>
+WEATHER <clear|rain|snow>   (optional)
 ITEM <kind> [count 1-6] [colour #RRGGBB] [big|small] [happy|sad|surprised|angry|calm]
 Kinds: ${(characters.keys + props.keys).joinToString(" ")}
 Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the user's request (characters, colours, mood, time of day)."""
@@ -211,7 +227,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         // قوس قزح يُرسم مع السماء قبل الجبال
         val castle = spec.items.firstOrNull { it.kind == "castle" }
         val stage = Backgrounds.draw(pen, spec.backdrop, spec.time,
-            if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null)
+            if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null, spec.weather)
         val sky = spec.items.filter { it.kind in setOf("rainbow", "cloud", "star", "balloon") }
         val ground = spec.items.filter { it !in sky }.toMutableList()
         // الغابة بلا أشجار ليست غابة: نضيف صفاً من الأشجار في العمق إن لم يطلبها المستخدم
@@ -221,12 +237,14 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         }
         if (spec.backdrop == Backdrop.SNOW && ground.none { it.kind == "pine" }) ground.add(ItemSpec("pine", 2))
         for (it in sky) drawSkyItem(pen, stage, it)
+        // الطقس قبل الشخصيات والأشياء: تحجبه أجسامها فلا تقع قطرة على وجه
+        if (spec.weather != Weather.CLEAR) pen.named(if (spec.weather == Weather.RAIN) "المطر" else "الثلج المتساقط") { Backgrounds.weather(pen, spec.weather, width, height) }
         layout(pen, stage, ground)
         // التلوين المؤكد
         val res = FillResolver(width, height)
         res.draw(pen.strokes)
         val (fills, skipped) = res.resolve(pen.fills)
-        val pockets = res.pockets()
+        val pockets = res.pockets(seeds = pen.fills)
         val groups = ArrayList<ArtGroup>()
         for (s in pen.strokes) {
             val last = groups.lastOrNull()
@@ -335,14 +353,14 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
-        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة",
+        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة", Backdrop.RIVER to "نهر وشلال",
     )
     val timeArabic = mapOf(TimeOfDay.DAY to "نهار", TimeOfDay.SUNSET to "غروب", TimeOfDay.NIGHT to "ليل")
 
     /** وصف عربي قصير للمشهد: «قطة وبيت — حديقة ومرج، نهار». */
     fun describe(spec: SceneSpec): String {
         val things = spec.items.joinToString(" و") { (if (it.count > 1) "${it.count} " else "") + (arabic[it.kind] ?: it.kind) }
-        val where = (backdropArabic[spec.backdrop] ?: "") + "، " + (timeArabic[spec.time] ?: "")
+        val where = (backdropArabic[spec.backdrop] ?: "") + "، " + (timeArabic[spec.time] ?: "") + when (spec.weather) { Weather.RAIN -> "، مطر"; Weather.SNOWFALL -> "، ثلج يتساقط"; else -> "" }
         return if (things.isBlank()) where else "$things — $where"
     }
 
@@ -351,7 +369,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         val skip = setOf("ارسم", "ارسمي", "ارسملي", "لي", "في", "مع", "على", "فوق", "تحت", "جنب", "من", "الى", "عند", "يكون", "يكون", "وحده", "واحد", "كرتوني", "كرتونيه", "كرتون", "لطيف", "لطيفه", "حلو", "حلوه", "جميل", "جميله", "مرح", "مرحه", "صوره", "رسمه", "مشهد", "خلفيه", "انمي", "اسلوب", "بأسلوب", "draw", "a", "an", "the", "with", "in", "on", "and", "of", "cute", "cartoon", "anime", "style", "scene")
         val toks = norm(text).split(Regex("\\s+")).filter { it.length > 2 && it !in skip }
         return toks.filter { t -> !understands(t) && Palettes.named.keys.none { it in stem(t) } && numbers.keys.none { it in stem(t) } && stem(t).none { it in skip } }
-            .filter { t -> listOf(times.values, moods.values).flatten().flatten().none { it in stem(t) } && stem(t).none { it in setOf("كبير", "كبيره", "صغير", "صغيره", "ضخم", "عملاق", "big", "small") } }
+            .filter { t -> listOf(times.values, moods.values, weathers.values).flatten().flatten().none { it in stem(t) } && stem(t).none { it in setOf("كبير", "كبيره", "صغير", "صغيره", "ضخم", "عملاق", "big", "small") } }
             .distinct().take(6)
     }
 }

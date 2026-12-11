@@ -8,7 +8,10 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** نوع الخلفية. */
-enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM }
+enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM, RIVER }
+
+/** الطقس: صافٍ، أو مطر، أو ثلج يتساقط (يُرسم فوق كل شيء). */
+enum class Weather { CLEAR, RAIN, SNOWFALL }
 
 /**
  * ما تعرفه بقية المكتبة عن الخلفية المرسومة: خط الأرض الأمامي (لتقف عليه الشخصيات والأشياء)، والأفق،
@@ -40,29 +43,38 @@ class Stage(
 object Backgrounds {
 
     /** [onPeak]: يُرسم على قمة الجبال الوسطى قبل التلال (القلعة)، فتحجب التلال قاعدته. */
-    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay, onPeak: ((Pen, Pt, Palette) -> Unit)? = null): Stage {
-        val pal = Palettes.of(if (kind == Backdrop.SPACE) TimeOfDay.NIGHT else time)
+    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay, onPeak: ((Pen, Pt, Palette) -> Unit)? = null, weather: Weather = Weather.CLEAR): Stage {
+        val base = Palettes.of(if (kind == Backdrop.SPACE) TimeOfDay.NIGHT else time)
+        val pal = if (weather == Weather.RAIN) overcast(base) else base
         val w = p.width; val h = p.height
         return when (kind) {
             Backdrop.SPACE -> space(p, pal, w, h)
             Backdrop.PLAIN -> plain(p, pal, w, h, time)
             Backdrop.ROOM -> room(p, pal, w, h, time)
-            else -> landscape(p, kind, pal, time, w, h, onPeak)
+            else -> landscape(p, kind, pal, time, w, h, onPeak, weather)
         }
     }
 
+    /** سماء غائمة للمطر: ألوان السماء والغيوم تميل إلى الرمادي. */
+    fun overcast(pal: Palette): Palette = pal.copy(
+        sky = pal.sky.map { Palettes.mix(it, 0x8E9AAA, 0.55f) },
+        cloud = Palettes.mix(pal.cloud, 0xB9C2CE, 0.6f), cloudShade = Palettes.mix(pal.cloudShade, 0x8893A2, 0.6f),
+    )
+
     // ─────────────── المشهد الطبيعي العام ───────────────
 
-    private fun landscape(p: Pen, kind: Backdrop, pal: Palette, time: TimeOfDay, w: Float, h: Float, onPeak: ((Pen, Pt, Palette) -> Unit)? = null): Stage {
+    private fun landscape(p: Pen, kind: Backdrop, pal: Palette, time: TimeOfDay, w: Float, h: Float, onPeak: ((Pen, Pt, Palette) -> Unit)? = null, weather: Weather = Weather.CLEAR): Stage {
         val hz = when (kind) {
             Backdrop.SEA -> h * 0.52f
             Backdrop.CITY -> h * 0.62f
-            Backdrop.MOUNTAINS, Backdrop.CASTLE, Backdrop.SNOW -> h * 0.6f
+            Backdrop.MOUNTAINS, Backdrop.CASTLE, Backdrop.SNOW, Backdrop.RIVER -> h * 0.6f
             else -> h * 0.56f
         }
         p.named("السماء") { sky(p, pal, w, hz - 40f) }
-        p.named("السماء") { celestial(p, pal, time, w, hz) }
-        p.named("الغيوم") { clouds(p, pal, w, hz, if (time == TimeOfDay.NIGHT) 2 else 4, if (time == TimeOfDay.SUNSET) w * 0.28f else w * 0.79f) }
+        val rain = weather == Weather.RAIN
+        // في المطر تختفي الشمس خلف الغيوم ويكثر السحاب
+        if (!rain) p.named("السماء") { celestial(p, pal, time, w, hz) }
+        p.named("الغيوم") { clouds(p, pal, w, hz, if (rain) 6 else if (time == TimeOfDay.NIGHT) 2 else 4, if (rain) -1000f else if (time == TimeOfDay.SUNSET) w * 0.28f else w * 0.79f) }
 
         var peak: Pt? = null
         val ground: (Float) -> Float
@@ -85,9 +97,11 @@ object Backgrounds {
                     strip(p, r, pal.farMountain, pal.farMountainLine, h)
                     if (tall || time != TimeOfDay.DAY) snowCaps(p, r, pal.snow, pal.farMountainLine, hz - (if (tall) 120f else 80f))
                 }
+                var midRidge: List<Pt> = emptyList()
                 p.named("الجبال الوسطى") {
                     val r = ridge(p, w, hz + 10f, if (tall) 150f else 70f, 5, 0.45f)
                     strip(p, r, pal.midMountain, pal.midMountainLine, h)
+                    midRidge = r
                     if (kind == Backdrop.SNOW) snowCaps(p, r, pal.snow, pal.midMountainLine, hz - 60f)
                     if (kind == Backdrop.CASTLE) {
                         // قمة حقيقية (أعلى من جاريها) قرب الوسط، لا نقطة على منحدر عند حد المجال
@@ -104,7 +118,7 @@ object Backgrounds {
                     p.line(listOf(Pt(pk.x + 46f, pk.y + 30f), Pt(pk.x + 30f, pk.y + 54f)), colour = pal.midMountainLine, wobble = 0.2f, structural = false)
                     onPeak(p, pk, pal)
                 }
-                if (kind == Backdrop.FOREST || kind == Backdrop.VILLAGE || kind == Backdrop.MEADOW) p.named("الغابة البعيدة") {
+                if (kind == Backdrop.FOREST || kind == Backdrop.VILLAGE || kind == Backdrop.MEADOW || kind == Backdrop.RIVER) p.named("الغابة البعيدة") {
                     treeLine(p, pal, w, h, hz + 18f, if (kind == Backdrop.FOREST) 34f else 22f)
                 }
                 p.named("التلال") {
@@ -114,12 +128,17 @@ object Backgrounds {
                 val snow = kind == Backdrop.SNOW
                 val gY = hz + 85f
                 val groundRidge = rolling(w, gY, 14f, p.rnd.nextFloat() * 6f)
+                // الشلال ينزل من أعلى قمة وسطى قرب منتصف اللوحة
+                val riverX = midRidge.filter { it.x in (w * 0.3f)..(w * 0.62f) }.minByOrNull { it.y }?.x ?: (w * 0.45f)
+                var riverPoly: List<Pt> = emptyList()
+                if (kind == Backdrop.RIVER && midRidge.isNotEmpty()) p.named("الشلال") { waterfall(p, pal, riverX, interp(midRidge)(riverX), gY) }
                 p.named("الأرض") {
                     strip(p, groundRidge, if (snow) 0xF2F6FB else pal.ground, if (snow) 0xC6D3E6 else pal.groundLine, h)
                     if (kind == Backdrop.MEADOW || kind == Backdrop.VILLAGE) path(p, pal, w, h, groundRidge)
                 }
+                if (kind == Backdrop.RIVER) riverPoly = p.named("النهر") { river(p, pal, w, h, groundRidge, riverX) }
                 ground = interp(groundRidge)
-                if (!snow) p.named("العشب والزهور") { meadowDetails(p, pal, w, h, ground) }
+                if (!snow) p.named("العشب والزهور") { meadowDetails(p, pal, w, h, ground) { pt -> riverPoly.isNotEmpty() && Pen.inside(pt, riverPoly) } }
                 else p.named("الثلج") { snowDetails(p, w, h, ground) }
             }
         }
@@ -228,7 +247,7 @@ object Backgrounds {
             if (r <= 0f) r = ch * 0.2f
             Pt(cx + dx * r, min(cy + dy * r, bottom))
         }
-        p.shape(outline, fill = null, colour = shadeCol, wobble = 0f, smooth = false)
+        val drawn = p.shape(outline, fill = null, colour = shadeCol, wobble = 0f, smooth = false)
         // خط الظل: منحنى يقطع الغيمة من اليسار إلى اليمين قرب الأسفل، طرفاه على الحافة بالضبط
         val sy = cy + ch * 0.06f
         val left = outline.filter { abs(it.y - sy) < 7f && it.x < cx }.minByOrNull { it.x }
@@ -236,8 +255,10 @@ object Backgrounds {
         if (left != null && right != null) {
             p.line(Pen.bez(left, Pt(left.x + cw * 0.25f, sy + ch * 0.12f), Pt(right.x - cw * 0.25f, sy - ch * 0.02f), right, 18), colour = shadeCol, wobble = 0f, smooth = false)
             p.seed(shadeCol, cw * ch, Pt(cx, (sy + bottom) / 2f + 2f), Pt(cx - cw * 0.2f, bottom - 5f), Pt(cx + cw * 0.2f, bottom - 5f))
-            p.seed(fill, cw * ch * 1.2f, Pt(cx, cy - ch * 0.25f), Pt(cx - cw * 0.2f, cy - ch * 0.1f), Pt(cx + cw * 0.2f, cy - ch * 0.1f))
+            p.seed(fill, cw * ch * 1.6f, Pt(cx, cy - ch * 0.25f), Pt(cx - cw * 0.2f, cy - ch * 0.1f), Pt(cx + cw * 0.2f, cy - ch * 0.1f), Pt(cx - cw * 0.3f, cy), Pt(cx + cw * 0.3f, cy))
         } else p.seed(fill, cw * ch * 1.3f, Pt(cx, cy))
+        // ما يبقى بلا لون داخل الغيمة (أو تاج الشجرة) يأخذ لونها لا لون الجبل خلفها
+        p.fills[p.fills.size - 1] = p.fills.last().copy(poly = drawn)
     }
 
     // ─────────────── طبقات العمق ───────────────
@@ -330,12 +351,13 @@ object Backgrounds {
         p.fills.add(FillSeed(pal.path, listOf(Pt(w * 0.36f, h - 20f), Pt(w * 0.4f, h - 60f), Pt(tipX, tip.y + 30f)), Float.MAX_VALUE, p.group))
     }
 
-    private fun meadowDetails(p: Pen, pal: Palette, w: Float, h: Float, ground: (Float) -> Float) {
+    private fun meadowDetails(p: Pen, pal: Palette, w: Float, h: Float, ground: (Float) -> Float, avoid: (Pt) -> Boolean = { false }) {
         // خصل عشب (زخرفة) وزهور صغيرة ملونة وحصى
         repeat(26) {
             val x = 15f + p.rnd.nextFloat() * (w - 30f)
             val g = ground(x)
             val y = g + 18f + p.rnd.nextFloat() * (h - g - 26f)
+            if (avoid(Pt(x, y)) || avoid(Pt(x - 12f, y)) || avoid(Pt(x + 12f, y))) return@repeat
             val s = 0.6f + 0.8f * (y - g) / (h - g)
             grass(p, x, y, 10f * s, pal.grassDark)
         }
@@ -344,6 +366,7 @@ object Backgrounds {
             val x = 20f + p.rnd.nextFloat() * (w - 40f)
             val g = ground(x)
             val y = g + 25f + p.rnd.nextFloat() * (h - g - 35f)
+            if (avoid(Pt(x, y)) || avoid(Pt(x - 12f, y)) || avoid(Pt(x + 12f, y))) return@repeat
             val s = 0.55f + 0.7f * (y - g) / (h - g)
             Props.flower(p, x, y, 7f * s, flowerCols[p.rnd.nextInt(flowerCols.size)], small = true)
         }
@@ -363,6 +386,72 @@ object Backgrounds {
         p.line(listOf(Pt(x - s * 0.6f, y - s * 1.1f), Pt(x - s * 0.15f, y - s * 0.3f), Pt(x, y)), colour = col, wobble = 0f, structural = false)
         p.line(listOf(Pt(x + s * 0.1f, y - s * 1.5f), Pt(x + s * 0.05f, y - s * 0.5f), Pt(x, y)), colour = col, wobble = 0f, structural = false)
         p.line(listOf(Pt(x + s * 0.7f, y - s * 1.0f), Pt(x + s * 0.25f, y - s * 0.3f), Pt(x, y)), colour = col, wobble = 0f, structural = false)
+    }
+
+    // ─────────────── النهر والشلال ───────────────
+
+    /** شلال ينزل من الجبال الوسطى إلى الأرض: شريط ماء بخطوط بيضاء، تحجب الأرضُ أسفله. */
+    private fun waterfall(p: Pen, pal: Palette, x: Float, ridgeY: Float, groundY: Float) {
+        val top = ridgeY + 30f
+        val hw = 28f
+        val left = Pen.bez(Pt(x - hw * 0.7f, top), Pt(x - hw, top + 30f), Pt(x - hw * 1.15f, groundY - 40f), Pt(x - hw * 1.3f, groundY + 30f), 14)
+        val right = Pen.bez(Pt(x + hw * 1.3f, groundY + 30f), Pt(x + hw * 1.15f, groundY - 40f), Pt(x + hw, top + 30f), Pt(x + hw * 0.7f, top), 14)
+        val poly = left + right
+        p.occludeBy(Pen.resample(poly, true, 4f))
+        p.line(poly, colour = pal.waterLine, closed = true, wobble = 0.2f)
+        p.fills.add(FillSeed(pal.waterLight, listOf(Pt(x - 6f, top + 22f), Pt(x + 6f, top + 40f), Pt(x, (top + groundY) / 2f)), Float.MAX_VALUE, p.group))
+        // خطوط الماء الساقط (زخرفة)
+        for (k in -1..1) {
+            val sx = x + k * hw * 0.5f
+            p.line(listOf(Pt(sx, top + 14f), Pt(sx + k * 3f, (top + groundY) / 2f), Pt(sx + k * 5f, groundY - 6f)), colour = 0xF4FAFC, wobble = 0f, structural = false)
+        }
+    }
+
+    /** نهر يبدأ ضيقاً عند الأفق ويتسع نحو المقدمة بمنظور، فيه تموجات وضوء. */
+    private fun river(p: Pen, pal: Palette, w: Float, h: Float, ground: List<Pt>, x: Float): List<Pt> {
+        val g = interp(ground)
+        val top = g(x) + 1f
+        val left = Pen.bez(Pt(x - 26f, top), Pt(x - 70f, top + 60f), Pt(w * 0.2f, h - 120f), Pt(w * 0.08f, h + 30f), 22)
+        val right = Pen.bez(Pt(x + 26f, top), Pt(x + 50f, top + 60f), Pt(w * 0.62f, h - 110f), Pt(w * 0.56f, h + 30f), 22)
+        val poly = left + right.reversed()
+        p.occludeBy(Pen.resample(poly, true, 4f))
+        p.line(left, colour = pal.waterLine, wobble = 0.3f, smooth = false)
+        p.line(right, colour = pal.waterLine, wobble = 0.3f, smooth = false)
+        p.fills.add(FillSeed(pal.water, listOf(Pt(w * 0.34f, h - 24f), Pt(w * 0.3f, h - 70f), Pt(x, top + 30f), Pt(x - 10f, top + 60f)), Float.MAX_VALUE, p.group))
+        // زبد عند مصب الشلال، وتموجات على سطح الماء
+        p.ellipse(x, top + 6f, 34f, 9f, fill = 0xF4FAFC, colour = pal.waterLine, wobble = 0.3f)
+        repeat(12) {
+            val t = 0.15f + 0.8f * p.rnd.nextFloat()
+            val y = top + (h - top) * t
+            val l = interp(left.sortedBy { it.y }.map { Pt(it.y, it.x) })(y)
+            val r = interp(right.sortedBy { it.y }.map { Pt(it.y, it.x) })(y)
+            if (r - l < 40f) return@repeat
+            val cx = l + 18f + (r - l - 36f) * p.rnd.nextFloat()
+            val len = 12f + 30f * t
+            p.line(listOf(Pt(cx - len / 2f, y), Pt(cx, y - 2.5f), Pt(cx + len / 2f, y)), colour = pal.waterLight, wobble = 0f, structural = false)
+        }
+        return poly
+    }
+
+    // ─────────────── الطقس ───────────────
+
+    /** مطر أو ثلج يتساقط فوق المشهد كله (زخرفة لا تغلق مناطق). */
+    fun weather(p: Pen, kind: Weather, w: Float, h: Float) {
+        when (kind) {
+            Weather.CLEAR -> Unit
+            Weather.RAIN -> repeat(70) {
+                val x = p.rnd.nextFloat() * (w + 60f) - 30f
+                val y = p.rnd.nextFloat() * (h - 30f)
+                val len = 14f + 14f * p.rnd.nextFloat()
+                p.line(listOf(Pt(x, y), Pt(x - len * 0.28f, y + len)), colour = 0x9CC3E6, wobble = 0f, smooth = false, structural = false)
+            }
+            Weather.SNOWFALL -> repeat(55) {
+                val x = 10f + p.rnd.nextFloat() * (w - 20f)
+                val y = 10f + p.rnd.nextFloat() * (h - 20f)
+                val r = 1.5f + 2.5f * p.rnd.nextFloat()
+                p.line(Pen.resample(p.ellipsePts(x, y, r, r), true, 1.2f), colour = 0xFFFFFF, closed = true, wobble = 0f, structural = false)
+            }
+        }
     }
 
     // ─────────────── البحر ───────────────

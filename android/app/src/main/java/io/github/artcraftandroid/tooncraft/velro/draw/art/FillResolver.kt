@@ -117,7 +117,7 @@ class FillResolver(private val width: Float, private val height: Float, private 
      * جيوب بقيت بلا لون (سماء محصورة بين شجرة وبيت مثلاً): كل جيب أكبر من [minArea] يأخذ لون منطقة الخلفية
      * المجاورة له عبر الخط الأطول تماساً. لا يلمس مناطق الأشياء نفسها.
      */
-    fun pockets(minArea: Float = 30f, group: String = "إكمال الخلفية"): List<ResolvedFill> {
+    fun pockets(minArea: Float = 30f, group: String = "إكمال الخلفية", seeds: List<FillSeed> = emptyList()): List<ResolvedFill> {
         // ترقيم كل المناطق
         for (i in ink.indices) if (!ink[i] && region[i] < 0) regionAt(Pt((i % w) / res + 0.01f, (i / w) / res + 0.01f))
         val votes = HashMap<Int, HashMap<Int, Int>>()
@@ -148,10 +148,21 @@ class FillResolver(private val width: Float, private val height: Float, private 
                 }
             }
         }
+        val out = ArrayList<ResolvedFill>()
+        // جزء من شكل قسمته خطوط فوقه (خد الثعلب بين العين وحافة القناع): يأخذ لون أعلى شكل يحتويه
+        val shaped = seeds.filter { it.poly != null && !it.spread }.map { it to Pen.bounds(it.poly!!) }
+        for ((r, cell) in firstCell) {
+            if (claimed.containsKey(r)) continue
+            val pt = Pt((cell % w) / res, (cell / w) / res)
+            val a = areaOf(r)
+            val owner = shaped.lastOrNull { (s, b) -> pt.x in b.x0..b.x1 && pt.y in b.y0..b.y1 && a <= s.maxArea * 1.5f && Pen.inside(pt, s.poly!!) }?.first ?: continue
+            claimed[r] = owner.colour
+            votes.remove(r); anyVotes.remove(r)
+            out.add(ResolvedFill(owner.colour, pt, a.toInt(), owner.group))
+        }
         // منطقة بلا جار من الخلفية الممتدة: تأخذ لون جارها الملوَّن الغالب إن كانت صغيرة نسبياً
         val limit = w * h * 0.05f
         for ((r, m) in anyVotes) if (r !in votes && areaOf(r) < limit) votes[r] = m
-        val out = ArrayList<ResolvedFill>()
         for ((r, m) in votes) {
             val cell = firstCell[r] ?: continue
             val colour = m.maxByOrNull { it.value }?.key ?: continue
