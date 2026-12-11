@@ -40,11 +40,13 @@ cd android
 | `crates/engine/src/bones/spring.rs` | محاكاة النوابض (شعر وملابس) وخبزها مفاتيح دوران |
 | `crates/core/src/editor/spring_bones.rs` | ربط النوابض بالمحرر مع خطوة تراجع واحدة |
 | `velro/draw/` | خطة الرسم بصيغة أسطر (PlanText)، تشكيل الضربات، المخطِّط على خطوات |
+| `velro/draw/art/` | **مكتبة الرسم بدون مزود:** `Composer` يفهم الطلب ويرتب المشهد، `Backgrounds` الخلفيات الـ15 والطقس، `Characters` الشخصيات، `Props` العناصر، `Pen` القلم مع الحجب، `FillResolver` فحص التلوين قبل تنفيذه، `ArtKnowledge` قاعدة المعرفة الفنية. معاينات الاختبار تُكتب في `android/app/build/art-previews/` |
+| `velro/tools/OfflineCommands.kt` | أوامر الاستوديو المفهومة بدون مزود (تراجع، لون، حجم، أداة، طبقات، تشغيل، حفظ) |
 | `velro/DrawingBridge.kt` | تنفيذ الخطة داخل المحرك (طبقة خطوط + طبقة ألوان) |
 | `velro/StudioCommands.kt` و`AdomiTools.kt` و`tools/ToolCommands.kt` | طبقة الأوامر: تحقق، تأكيد للحساس، تسجيل، تراجع |
 | `velro/AdomiEngine.kt` و`AdomiClient.kt` | المحادثة والرسم كمهام مستمرة عبر الأقسام |
 | `velro/ai/` | تنظيف عنوان المزود، جلب النماذج، فحص القدرات، تشفير المفاتيح |
-| `velro/device/` | أدوات الهاتف (اتصال، رسائل، منبه، سطوع…)، التحكم بالشاشة، النطق، الصلاحيات |
+| `velro/device/` | أدوات الهاتف (اتصال، رسائل، منبه، سطوع…)، التحكم بالشاشة، النطق، الصلاحيات، النافذة العائمة (`FloatingAdomi`)، Shizuku (`ShizukuBridge`) |
 | `velro/remote/TelegramBridge.kt` | التحكم عن بعد عبر تيليغرام (اقتران برمز، أوامر الاستوديو فقط) |
 | `velro/production/` | الشخصيات والمشاهد والحلقات، بنك الحركات، مزامنة الفم، النوابض، التصدير |
 | `velro/ErrorCenter.kt` و`TaskCenter.kt` | مركز الأخطاء وسجل المهام |
