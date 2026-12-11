@@ -132,6 +132,7 @@ object AdomiEngine {
 
     private fun startChat(ctx: Context, cid: String, text: String, images: List<Uri>) {
         val replyId = UUID.randomUUID().toString()
+        android.util.Log.i("VELRO", "chat: provider=${AdomiPrefs.hasProvider()} studio=${studio != null} chars=${text.length}")
         // بلا مزود: أدومي يجيب من معرفته الفنية، أو يرسم من مكتبته، بدل رسالة خطأ
         if (!AdomiPrefs.hasProvider()) {
             val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
@@ -234,6 +235,7 @@ object AdomiEngine {
     private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
         val link = studio
         val stateId = UUID.randomUUID().toString()
+        android.util.Log.i("VELRO", "draw request: studio=${link != null}")
         if (link == null) {
             addMsg(cid, ChatMsg(stateId, "assistant", "استوديو الرسم غير جاهز حالياً. أعد فتح التطبيق وحاول مرة ثانية.", System.currentTimeMillis(), 0, true))
             ErrorCenter.record("أدومي", "الرسم", Severity.ERROR, "محاولة رسم قبل جاهزية محرك الاستوديو")

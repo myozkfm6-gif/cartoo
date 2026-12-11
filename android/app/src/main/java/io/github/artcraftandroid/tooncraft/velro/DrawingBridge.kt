@@ -137,6 +137,7 @@ object DrawingBridge {
         val cmd = StudioCommands(vm)
         return cmd.exclusive {
             report(0.02f, "تجهيز لوحة الرسم")
+            android.util.Log.i("VELRO", "art start: ${spec.title}")
             ensureCanvas(spec.title) { control.checkpoint() }
             var st = state()
             if (st.playing) throw StudioException("التشغيل يعمل في الاستوديو. أوقفه ثم أعد الطلب.")
@@ -156,6 +157,7 @@ object DrawingBridge {
             useTool(Tool.BRUSH).also { if (!it.ok) throw StudioException("تعذر اختيار الفرشاة.") }
             setBrushPx(lineSize)
             val total = comp.groups.sumOf { it.strokes.size }.coerceAtLeast(1)
+            android.util.Log.i("VELRO", "art strokes: total=$total fills=${comp.fills.size} canvas=${w.toInt()}x${h.toInt()}")
             var drawn = 0
             var refused = 0
             var lastColour = Int.MIN_VALUE
@@ -167,6 +169,7 @@ object DrawingBridge {
                     val ink = shaper.shape(plan.points, plan.weight)
                     if (ink.size < 2) { refused++; continue }
                     if (stroke(ink).ok) drawn++ else refused++
+                    if ((drawn + refused) % 100 == 0) android.util.Log.i("VELRO", "art progress: ${drawn + refused}/$total")
                     if ((drawn + refused) % 4 == 0) report(0.05f + 0.7f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
                     delay(4)
                 }
