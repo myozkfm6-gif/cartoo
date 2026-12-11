@@ -1,0 +1,216 @@
+//! VELRO's assistant (Adomi) at work on the canvas: strokes and taps given in **canvas pixels**,
+//! run through the editor's own stroke path with the tool in hand (the brush paints with its
+//! brush, the fill fills, the bone tool draws a bone, the transform tool drags), and checked
+//! afterwards by what changed. Nothing here goes through the touch layer or the screen's pixels:
+//! a zoomed or turned view, a panel open over the canvas or a gesture setting can't move where a
+//! stroke lands. The canvas-to-screen map is read inside the same hold as the stroke, so the view
+//! can't change half way.
+
+use tooncraft_engine::geom::Vec2;
+
+use crate::{Session, Tool};
+
+/// The most points one stroke takes (a longer one is refused, not cut).
+pub const MAX_POINTS: usize = 20_000;
+
+/// How far outside the canvas a point may lie, as a share of the canvas's larger side (a stroke
+/// running off the edge is drawn; a point far away is a mistake).
+const OUTSIDE_MARGIN: f32 = 0.25;
+
+/// The time between two points of a stroke, seconds: steady, so the pen never seems to rest
+/// (which would let Shape Assist turn the stroke into a shape) and speed-driven dynamics see an
+/// even pace.
+const POINT_INTERVAL: f64 = 0.008;
+
+/// A point of the assistant's stroke: canvas pixels, `pressure` 0..1.
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Record)]
+pub struct AgentPoint {
+    pub x: f32,
+    pub y: f32,
+    pub pressure: f32,
+}
+
+/// What a command did, read back from the editor.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AgentOutcome {
+    /// It changed the document as asked.
+    pub ok: bool,
+    /// Why not, a code word: `no_points`, `too_many_points`, `not_finite`, `outside`, `playing`,
+    /// `no_tool`, `refused` (the tool or layer wouldn't take it: hidden or locked layer, a group,
+    /// a video row), `unchanged`. Empty when `ok`.
+    pub reason: String,
+    pub undo_steps_before: u32,
+    pub undo_steps_after: u32,
+    /// Something shown changed.
+    pub revision_changed: bool,
+    pub points_used: u32,
+}
+
+/// A drawing layer of the current drawing, as the assistant sees it.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AgentLayer {
+    pub index: u32,
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+    pub selected: bool,
+}
+
+/// The editor's state the assistant plans from and checks against.
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct AgentState {
+    pub canvas_width: u32,
+    pub canvas_height: u32,
+    pub tool: Tool,
+    /// No tool in hand (the tool bar shows none).
+    pub tool_resting: bool,
+    /// `0xRRGGBB`.
+    pub colour: u32,
+    /// The size slider 0..1 and what it gives in pixels.
+    pub brush_size: f32,
+    pub brush_size_px: f32,
+    pub frame: u32,
+    pub layers: Vec<AgentLayer>,
+    pub undo_steps: u32,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub playing: bool,
+    pub revision: u64,
+}
+
+/// Why `points` can't be drawn on a `width` × `height` canvas, if they can't.
+pub fn check_points(points: &[AgentPoint], width: u32, height: u32) -> Option<&'static str> {
+    if points.is_empty() {
+        return Some("no_points");
+    }
+    if points.len() > MAX_POINTS {
+        return Some("too_many_points");
+    }
+    if points.iter().any(|p| !(p.x.is_finite() && p.y.is_finite() && p.pressure.is_finite())) {
+        return Some("not_finite");
+    }
+    let margin = OUTSIDE_MARGIN * width.max(height) as f32;
+    let (w, h) = (width as f32, height as f32);
+    if points.iter().any(|p| p.x < -margin || p.y < -margin || p.x > w + margin || p.y > h + margin) {
+        return Some("outside");
+    }
+    None
+}
+
+fn outcome(reason: &str, before: usize, after: usize, changed: bool, used: usize) -> AgentOutcome {
+    AgentOutcome {
+        ok: reason.is_empty(),
+        reason: reason.to_owned(),
+        undo_steps_before: u32::try_from(before).unwrap_or(u32::MAX),
+        undo_steps_after: u32::try_from(after).unwrap_or(u32::MAX),
+        revision_changed: changed,
+        points_used: u32::try_from(used).unwrap_or(u32::MAX),
+    }
+}
+
+#[uniffi::export]
+impl Session {
+    /// What the assistant needs to know before it acts.
+    pub fn agent_state(&self) -> AgentState {
+        self.edit(|e| {
+            let (canvas_width, canvas_height) = e.canvas_size();
+            let layers = e
+                .drawing_layers()
+                .into_iter()
+                .map(|l| AgentLayer { index: l.index, name: l.name, visible: l.visible, locked: l.locked, selected: l.selected })
+                .collect();
+            AgentState {
+                canvas_width,
+                canvas_height,
+                tool: e.tool(),
+                tool_resting: e.tool_resting(),
+                colour: e.colour().rgb_hex(),
+                brush_size: e.brush_size(),
+                brush_size_px: e.brush_size_px(),
+                frame: e.frame(),
+                layers,
+                undo_steps: u32::try_from(e.undo_steps()).unwrap_or(u32::MAX),
+                can_undo: e.can_undo(),
+                can_redo: e.can_redo(),
+                playing: e.playing(),
+                revision: e.revision(),
+            }
+        })
+    }
+
+    /// A stroke through `points` (canvas pixels) with the tool in hand, as one pen stroke: one
+    /// undo step. Checked by the undo steps and the picture's revision afterwards.
+    pub fn agent_stroke(&self, points: Vec<AgentPoint>) -> AgentOutcome {
+        let now = self.shared.now();
+        self.edit(|e| {
+            let before = e.undo_steps();
+            let revision = e.revision();
+            let (width, height) = e.canvas_size();
+            if let Some(why) = check_points(&points, width, height) {
+                return outcome(why, before, before, false, 0);
+            }
+            if e.playing() {
+                return outcome("playing", before, before, false, 0);
+            }
+            if e.tool_resting() {
+                return outcome("no_tool", before, before, false, 0);
+            }
+            let mut time = now;
+            let mut used = 0usize;
+            let mut began = false;
+            for p in &points {
+                let at = e.canvas_to_screen(Vec2::new(p.x, p.y));
+                e.set_pen_time(time);
+                let pressure = p.pressure.clamp(0.0, 1.0);
+                if began {
+                    e.stroke_to(at, pressure);
+                } else {
+                    if !e.stroke_begin(at, pressure) {
+                        return outcome("refused", before, e.undo_steps(), e.revision() != revision, 0);
+                    }
+                    began = true;
+                }
+                used += 1;
+                time += POINT_INTERVAL;
+            }
+            e.set_pen_time(time);
+            e.stroke_end();
+            let after = e.undo_steps();
+            let changed = e.revision() != revision;
+            let why = if after > before || changed { "" } else { "unchanged" };
+            outcome(why, before, after, changed, used)
+        })
+    }
+
+    /// A tap at canvas pixel (`x`, `y`) with the tool in hand: the fill fills the region there,
+    /// the pipette picks its colour.
+    pub fn agent_tap(&self, x: f32, y: f32) -> AgentOutcome {
+        self.agent_stroke(vec![AgentPoint { x, y, pressure: 0.5 }])
+    }
+
+    /// Sets the size slider so the brush in hand is as near `px` pixels wide as its range allows;
+    /// the size it gives, in pixels.
+    pub fn agent_set_brush_px(&self, px: f32) -> f32 {
+        self.edit(|e| {
+            if !px.is_finite() || px <= 0.0 {
+                return e.brush_size_px();
+            }
+            // the slider's pixels rise with it: halve the range towards `px`
+            let (mut lo, mut hi) = (0.0f32, 1.0f32);
+            for _ in 0..24 {
+                let mid = (lo + hi) * 0.5;
+                e.set_brush_size(mid);
+                if e.brush_size_px() < px {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            e.set_brush_size(hi);
+            e.brush_size_px()
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

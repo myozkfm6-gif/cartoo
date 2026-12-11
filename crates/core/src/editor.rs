@@ -1490,6 +1490,13 @@ impl Editor {
         self.history.undo_steps().iter().map(|s| s.held).sum()
     }
 
+    /// Canvas point `p` (canvas pixels) where the view shows it on the screen (screen units): the
+    /// inverse of what a stroke's screen points go through (VELRO's assistant draws in canvas
+    /// pixels, see `agent_api`).
+    pub fn canvas_to_screen(&self, p: Vec2) -> Vec2 {
+        self.view.to_screen().apply(p)
+    }
+
     /// How many steps can be undone.
     pub fn undo_steps(&self) -> usize {
         self.history.len()

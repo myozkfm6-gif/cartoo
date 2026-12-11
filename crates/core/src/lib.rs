@@ -14,6 +14,7 @@
 
 uniffi::setup_scaffolding!();
 
+mod agent_api;
 pub mod alert;
 mod app_values;
 pub mod appearance;
