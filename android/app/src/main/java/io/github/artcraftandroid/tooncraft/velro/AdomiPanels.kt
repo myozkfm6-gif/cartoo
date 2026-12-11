@@ -318,7 +318,9 @@ private fun copy(ctx: Context, text: String) {
 
 private fun share(ctx: Context, text: String) {
     runCatching {
-        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }, "مشاركة التقرير").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // عبر ورقة المشاركة الموحدة في ToonCraft: تستثني التطبيق نفسه من القائمة (ShareSheetTest)
+        val send = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text); putExtra(Intent.EXTRA_TITLE, "مشاركة التقرير") }
+        ctx.startActivity(io.github.artcraftandroid.tooncraft.canvas.ShareSheet.of(ctx, send).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
