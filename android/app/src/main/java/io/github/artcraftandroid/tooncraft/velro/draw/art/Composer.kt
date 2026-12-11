@@ -27,6 +27,7 @@ object Composer {
         .replace(Regex("[\\u064B-\\u0652\\u0640]"), "")
         .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
         .replace(Regex("[^\\p{L}\\p{N}\\s#]"), " ")
+        .replace(Regex("رجل\\s+(ال)?ثلج"), "سنومان").replace("snow man", "snowman")
 
     /** يزيل أدوات التعريف والعطف والجر الملتصقة: «والقطه» ← «قطه». */
     private fun stem(w: String): List<String> {
@@ -75,6 +76,9 @@ object Composer {
         "cactus" to listOf("صبار", "cactus"),
         "pyramid" to listOf("هرم", "اهرام", "pyramid"),
         "star" to listOf("نجمه", "star"),
+        "snowman" to listOf("سنومان", "snowman"),
+        "mushroom" to listOf("فطر", "فطريات", "فطره", "عرهون", "mushroom", "mushrooms"),
+        "umbrella" to listOf("مظله", "شمسيه", "umbrella"),
         "cloud" to listOf("غيمه", "غيوم", "سحاب", "سحابه", "cloud", "clouds"),
     )
     private val backdrops = mapOf(
@@ -140,7 +144,7 @@ object Composer {
             val kind = match(characters, raw) ?: match(props, raw)
             if (kind != null) {
                 // «قطتين» = اثنتان
-                val dual = (raw.endsWith("ين") || raw.endsWith("ان")) && kind !in setOf("boy") && pendingCount == 1 && raw.length > 4
+                val dual = (raw.endsWith("ين") || raw.endsWith("ان")) && kind !in setOf("boy", "snowman") && pendingCount == 1 && raw.length > 4
                 val count = if (dual) 2 else pendingCount
                 val prev = items[kind]
                 items[kind] = ItemSpec(kind, max(count, prev?.count ?: 1), pendingColour ?: prev?.colour, big || prev?.big == true, small || prev?.small == true)
@@ -159,6 +163,9 @@ object Composer {
         if ("fish" in items && backdrop == null) backdrop = Backdrop.SEA
         if ("boat" in items && backdrop == null) backdrop = Backdrop.SEA
         if (("cactus" in items || "pyramid" in items) && backdrop == null) backdrop = Backdrop.DESERT
+        if ("snowman" in items && backdrop == null) backdrop = Backdrop.SNOW
+        if ("mushroom" in items && backdrop == null) backdrop = Backdrop.FOREST
+        if ("umbrella" in items && weather == Weather.CLEAR) weather = Weather.RAIN
         if ("star" in items && time == TimeOfDay.DAY && backdrop != Backdrop.SPACE) time = TimeOfDay.NIGHT
         val withMood = items.values.map { if (it.kind in characters) it.copy(mood = mood) else it }
         val bd = backdrop ?: Backdrop.MEADOW
@@ -286,7 +293,10 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             else placed.add(Placed(c, w * 0.5f, st.baseAt(w * 0.5f, 0.05f), if (c.big) 0.9f else 0.7f, false, 70f))
         }
         // الأشياء الوسطى: بيوت، أشجار، سيارات... موزعة على الجانبين وفي العمق
-        val mids = others.filter { it.kind != "castle" }.flatMap { s -> List(s.count) { s } }
+        // المظلة تحملها أول شخصية بشرية إن وُجدت، وإلا تُرسم وحدها
+        val holder = chars.firstOrNull { it.kind in setOf("girl", "boy", "adomi") }
+        val umbrella = others.firstOrNull { it.kind == "umbrella" }?.takeIf { holder != null }
+        val mids = others.filter { it.kind != "castle" && it !== umbrella }.flatMap { s -> List(s.count) { s } }
         val slots = listOf(0.14f, 0.86f, 0.3f, 0.7f, 0.06f, 0.94f, 0.42f, 0.58f)
         for ((i, s) in mids.withIndex()) {
             val tx = w * slots[i % slots.size] + (p.rnd.nextFloat() - 0.5f) * 30f
@@ -319,7 +329,15 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             placed.add(Placed(s, tx, base, sc, n > 1 && tx > w / 2f, hw))
         }
         // من الخلف للأمام: الأعلى قاعدةً أولاً
-        for (pl in placed.sortedBy { it.base }) drawItem(p, st, pl)
+        for (pl in placed.sortedBy { it.base }) {
+            if (umbrella != null && pl.spec === holder) {
+                // يد الشخصية تمسك العصا والقبة فوق الرأس؛ تُرسم قبل الشخصية فلا تمر العصا فوق وجهها
+                val hx = pl.x + (if (pl.flip) -44f else 44f) * pl.scale
+                val su = pl.scale * 1.4f
+                Props.umbrella(p, hx, pl.base - 68f * pl.scale + 20f * su, su, umbrella.colour ?: 0x4F8FE0)
+            }
+            drawItem(p, st, pl)
+        }
     }
 
     private fun drawItem(p: Pen, st: Stage, pl: Placed) {
@@ -336,6 +354,9 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             "heart" -> Props.heart(p, x, y, sc, s.colour ?: 0xE84D6B)
             "apple" -> Props.apple(p, x, y, sc, s.colour ?: 0xE0453A)
             "rock" -> Props.rock(p, x, y, sc)
+            "snowman" -> Props.snowman(p, x, y, sc, s.colour ?: 0xE0453A)
+            "mushroom" -> Props.mushroom(p, x, y, sc * 0.8f, s.colour ?: 0xE0453A)
+            "umbrella" -> Props.umbrella(p, x, y, sc, s.colour ?: 0x4F8FE0)
             "bush" -> Props.bush(p, x, y, sc, pal)
             "fence" -> Props.fence(p, x, y, sc)
             "cactus" -> Props.cactus(p, x, y, sc)
@@ -349,7 +370,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         "cat" to "قطة", "dog" to "كلب", "rabbit" to "أرنب", "bear" to "دب", "bird" to "طائر", "fish" to "سمكة", "boy" to "ولد", "girl" to "بنت", "adomi" to "أدومي",
         "house" to "بيت", "tree" to "شجرة", "pine" to "صنوبرة", "flower" to "زهرة", "car" to "سيارة", "castle" to "قلعة", "boat" to "قارب", "balloon" to "منطاد",
         "heart" to "قلب", "apple" to "تفاحة", "rock" to "صخرة", "bush" to "شجيرة", "fence" to "سياج", "rainbow" to "قوس قزح", "cactus" to "صبار", "pyramid" to "هرم",
-        "star" to "نجمة", "cloud" to "غيمة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف",
+        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف",
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",

@@ -229,4 +229,47 @@ object Props {
             shape(pts, fill = colour, colour = Palettes.shade(colour, 0.7f), smooth = false)
         }
     }
+
+    fun snowman(p: Pen, x: Float, y: Float, s: Float, scarf: Int = 0xE0453A) = p.at(x, y, s) {
+        named("رجل الثلج") {
+            val snow = 0xF8FBFF; val line = 0x9FB2CC
+            ellipse(0f, -42f, 46f, 42f, fill = snow, colour = line)
+            ellipse(0f, -112f, 34f, 32f, fill = snow, colour = line)
+            ellipse(0f, -168f, 26f, 25f, fill = snow, colour = line)
+            // أزرار وعينان وأنف جزرة
+            for (k in 0..2) ellipse(0f, -96f - k * 14f + 0f, 3.5f, 3.5f, fill = 0x2E2620, wobble = 0f, n = 10)
+            for (side in listOf(-1f, 1f)) ellipse(side * 9f, -174f, 3.5f, 4.5f, fill = 0x2E2620, wobble = 0f, n = 10)
+            shape(listOf(Pt(-2f, -166f), Pt(26f, -160f), Pt(-2f, -158f)), fill = 0xF08A2E, colour = 0xB8601C, smooth = false, wobble = 0f)
+            line(listOf(Pt(-10f, -152f), Pt(0f, -148f), Pt(10f, -152f)), wobble = 0f, structural = false)
+            // الوشاح والقبعة
+            shape(listOf(Pt(-28f, -146f), Pt(28f, -146f), Pt(26f, -136f), Pt(-26f, -136f)), fill = scarf, smooth = false, wobble = 0.2f)
+            shape(listOf(Pt(10f, -140f), Pt(22f, -140f), Pt(26f, -112f), Pt(14f, -112f)), fill = scarf, smooth = false, wobble = 0.2f)
+            shape(rect(-30f, -188f, 30f, -194f), fill = 0x2E2A34, smooth = false, wobble = 0f)
+            shape(rect(-18f, -194f, 18f, -226f), fill = 0x2E2A34, smooth = false, wobble = 0f)
+            // ذراعان من أغصان
+            for (side in listOf(-1f, 1f)) line(listOf(Pt(side * 30f, -118f), Pt(side * 62f, -140f), Pt(side * 74f, -156f)), colour = 0x6E4630, wobble = 0.2f, smooth = false, structural = false)
+        }
+    }
+
+    fun mushroom(p: Pen, x: Float, y: Float, s: Float, cap: Int = 0xE0453A) = p.at(x, y, s) {
+        named("فطر") {
+            shape(listOf(Pt(-14f, 0f), Pt(-12f, -34f), Pt(12f, -34f), Pt(14f, 0f)), fill = 0xF6EEDC, smooth = false)
+            val top = Pen.bez(Pt(-44f, -32f), Pt(-46f, -86f), Pt(46f, -86f), Pt(44f, -32f), 18)
+            shape(top + listOf(Pt(30f, -28f), Pt(-30f, -28f)), fill = cap, smooth = false)
+            for ((dx, dy, r) in listOf(Triple(-20f, -54f, 7f), Triple(8f, -66f, 6f), Triple(24f, -46f, 5f))) ellipse(dx, dy, r, r * 0.85f, fill = 0xFFF8EE, wobble = 0.1f, n = 12)
+        }
+    }
+
+    fun umbrella(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0x4F8FE0) = p.at(x, y, s) {
+        named("مظلة") {
+            line(listOf(Pt(0f, -150f), Pt(0f, -20f)), colour = 0x4A3A30, wobble = 0f, smooth = false)
+            line(listOf(Pt(0f, -20f), Pt(0f, -8f), Pt(-8f, -2f), Pt(-14f, -8f)), colour = 0x4A3A30, wobble = 0f, smooth = false, structural = false)
+            val dome = Pen.bez(Pt(-70f, -140f), Pt(-66f, -196f), Pt(66f, -196f), Pt(70f, -140f), 22)
+            val scallop = ArrayList<Pt>()
+            for (k in 0..4) { val x0 = 70f - 28f * k; scallop.addAll(Pen.quad(Pt(x0, -140f), Pt(x0 - 14f, -128f), Pt(x0 - 28f, -140f), 6)) }
+            shape(dome + scallop, fill = null, smooth = false)
+            for (k in listOf(-1f, 1f)) line(Pen.quad(Pt(0f, -182f), Pt(k * 22f, -160f), Pt(k * 14f, -140f), 8), wobble = 0f, smooth = false)
+            seed(colour, 8000f, Pt(-40f, -158f)); seed(Palettes.mix(colour, 0xFFFFFF, 0.45f), 8000f, Pt(0f, -162f)); seed(colour, 8000f, Pt(40f, -158f))
+        }
+    }
 }
