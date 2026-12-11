@@ -76,7 +76,7 @@ fun PageFlipWheelOverlay(s: Session, vm: CanvasViewModel) {
                     fontSize = (r.size.coerceAtLeast(1f) * u).toSp(), fontFamily = Look.family,
                     color = rgb(w.textColour).copy(alpha = r.alpha.coerceIn(0f, 1f)),
                 )
-                val text = measurer.measure(r.text, style)
+                val text = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(r.text), style)
                 val at = Offset(middle - text.size.width / 2f, r.y * u - text.size.height / 2f)
                 // turned away round the drum: squashed upright about its middle, as wide
                 withTransform({ scale(1f, r.squash.coerceIn(0f, 1f), Offset(middle, r.y * u)) }) {
@@ -106,7 +106,7 @@ fun ToolBannerOverlay(s: Session, vm: CanvasViewModel) {
             fontSize = (b.size * u).toSp(), fontFamily = Look.family,
             color = rgb(b.colour).copy(alpha = b.alpha.coerceIn(0f, 1f)),
         )
-        val text = measurer.measure(b.text, style)
+        val text = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(b.text), style)
         drawText(text, topLeft = Offset(b.x * u - text.size.width / 2f, b.y * u - text.size.height / 2f))
     }
 }

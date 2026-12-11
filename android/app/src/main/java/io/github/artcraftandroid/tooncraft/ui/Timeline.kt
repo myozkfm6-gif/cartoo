@@ -54,7 +54,6 @@ import io.github.artcraftandroid.tooncraft.core.KeyLabelRelease
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.Text
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.withFrameNanos
@@ -791,7 +790,7 @@ private fun DrawScope.drawCells(s: Session, tl: TimelineInfo, thumbs: Thumbs, me
     }
     // 14 interface units, whatever the system's font size
     fun measured(f: UInt, current: Boolean, room: Float?) = measurer.measure(
-        f.toString(),
+        io.github.artcraftandroid.tooncraft.velro.Tr.t(f.toString()),
         TextStyle(
             color = rgb(if (current) t.background2 else t.icon),
             fontSize = (14f / fontScale).sp,
@@ -1012,7 +1011,7 @@ private fun DrawScope.drawCells(s: Session, tl: TimelineInfo, thumbs: Thumbs, me
             val l = listLooks()
             drawCircle(rgb(l.countFill).copy(alpha = p.cell.alpha), l.countBadge * u / 2, Offset(left + cw, top))
             val style = TextStyle(color = Color.White.copy(alpha = p.cell.alpha), fontSize = (l.countText / fontScale).sp, fontFamily = Look.family)
-            val text = measurer.measure(grid.count.toString(), style)
+            val text = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(grid.count.toString()), style)
             drawText(text, topLeft = Offset(left + cw - text.size.width / 2, top - text.size.height / 2))
         }
     }
@@ -1166,7 +1165,7 @@ private fun Header(s: Session, vm: CanvasViewModel, w: Float, top: Float, height
     // the scene button as wide as its title (as drawn here) and the core's padding
     val measurer = rememberTextMeasurer()
     val titleStyle = TextStyle(fontSize = units(17f), fontFamily = Look.family)
-    val titleW = measurer.measure(tl.sceneName, titleStyle).size.width / LocalDensity.current.density
+    val titleW = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(tl.sceneName), titleStyle).size.width / LocalDensity.current.density
     val sceneW = sceneButtonWidth(titleW)
     // left-handed, its ends change places
     val leftHanded = remember(vm.version) { s.appearance().leftHanded }

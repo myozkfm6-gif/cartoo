@@ -36,7 +36,6 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -748,7 +747,7 @@ private fun SelectBar(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val style = TextStyle(fontSize = units(z.selectTextSize), fontFamily = Look.family)
-    val widths = buttons.map { (label, _) -> measurer.measure(label, style).size.width / density }
+    val widths = buttons.map { (label, _) -> measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(label), style).size.width / density }
     val xs = selectBarLayout(w, widths)
     val context = LocalContext.current
     buttons.forEachIndexed { i, (label, enabled) ->
@@ -963,12 +962,12 @@ fun Alert(w: Float, h: Float, title: String, message: String, buttons: List<Pair
     val wrap = Constraints(maxWidth = with(density) { a.textWidth.dp.roundToPx() })
     fun lines(text: String, size: Float, weight: FontWeight): List<String> {
         if (text.isEmpty()) return emptyList()
-        val r = measurer.measure(text, style(size, weight), constraints = wrap)
+        val r = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(text), style(size, weight), constraints = wrap)
         return (0 until r.lineCount).map { text.substring(r.getLineStart(it), r.getLineEnd(it, visibleEnd = true)) }
     }
     val titleLines = lines(title, a.titleSize, FontWeight.SemiBold)
     val messageLines = lines(message, a.messageSize, FontWeight.Normal)
-    val labels = buttons.map { (label, _) -> measurer.measure(label, style(a.buttonTextSize, FontWeight.Normal)).size.width / density.density }
+    val labels = buttons.map { (label, _) -> measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(label), style(a.buttonTextSize, FontWeight.Normal)).size.width / density.density }
     val l = alertLayout(w, h, titleLines.size.toUInt(), messageLines.size.toUInt(), labels)
     val card = l.card
     val shape = RoundedCornerShape(a.radius.dp)

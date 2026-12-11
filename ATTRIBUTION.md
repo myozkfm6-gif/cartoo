@@ -31,3 +31,15 @@ them.
 The libraries the apps are built with are credited in [`NOTICE`](NOTICE) with their licences; among
 them usvg (Apache-2.0 OR MIT, <https://github.com/linebender/resvg>), which reads the SVG files
 taken in as path layers (no picture, font or text of it is bundled).
+
+## VELRO STUDIO additions
+
+| Path | Title | Author | Source | Licence |
+|---|---|---|---|---|
+| `android/app/src/main/res/drawable-*dpi/ic_launcher_*.png` | VELRO STUDIO launcher icon (replaces the narwhal) | The app's owner | A cartoon character picture the owner supplied (`assets/app-icon/velro-character.jpg`), cut and sized by script | Supplied by the owner for this app |
+| `android/app/src/main/java/io/github/artcraftandroid/tooncraft/velro/*`, `ui/TrText.kt`, `android/app/src/main/assets/ar_strings.tsv` | Adomi section, task and error centres, navigation, Arabic dictionary | VELRO STUDIO contributors | Original work | MIT OR Apache-2.0 (same as ToonCraft) |
+| `legacy/mosaic-flutter/` | The earlier Flutter app ("Mosaic Studio" / PrivateAgent based), kept unchanged for reference and for the features not ported yet | Its authors; see its own LICENSE files | The project the owner supplied | Its own licence |
+
+ToonCraft itself (engine, interface, brushes, icons) is unchanged apart from the colour palette in
+`crates/core/src/chrome.rs` and `crates/core/src/projects.rs`, the app name and id, and the Arabic
+text layer; its licences and notices above stay in force.

@@ -64,7 +64,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -973,7 +972,7 @@ private fun TexturesSheet(s: Session, vm: CanvasViewModel, kind: TextureKind, w:
     val titleMeasurer = rememberTextMeasurer()
     val unitPx = androidx.compose.ui.platform.LocalDensity.current.density
     val titleStyle = TextStyle(fontSize = units(Z.sheetTitleSize), fontFamily = Look.family, fontWeight = FontWeight.Bold)
-    val tabsAt = sheetTabs(w, 30f + titleMeasurer.measure("Textures", titleStyle).size.width / unitPx)
+    val tabsAt = sheetTabs(w, 30f + titleMeasurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t("Textures"), titleStyle).size.width / unitPx)
     Row(
         Modifier.offset(tabsAt.x.dp, (top + 57.5f).dp).size(tabsAt.width.dp, 32.dp)
             .background(BrushColours.segments, RoundedCornerShape(8.dp)).padding(2.dp),

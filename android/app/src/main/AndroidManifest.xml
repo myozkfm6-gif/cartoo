@@ -5,15 +5,21 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- plugins' requests (http.request in docs/plugins.md); the app itself makes none -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Adomi (VELRO): the chat reaches the AI provider; tasks keep running while the app is away; notification for them -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".velro.VelroApp"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
-        android:supportsRtl="false"
+        android:supportsRtl="true"
         android:theme="@style/Theme.ToonCraft">
 
         <!-- configuration changes are handled in place: the canvas and its GPU state stay -->
@@ -122,6 +128,12 @@
                 <data android:pathPattern=".*\\..*\\.psb" />
             </intent-filter>
         </activity>
+
+        <!-- keeps Adomi's answers and drawings running while the app is in the background -->
+        <service
+            android:name=".velro.TaskService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- hands exported project files to the share sheet -->
         <provider

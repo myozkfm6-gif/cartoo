@@ -142,7 +142,7 @@ fun HierarchyPopover(s: Session, vm: CanvasViewModel, screenW: Float, anchorX: F
             val u = density
             val fg = rgb(t.foreground)
             fun text(value: String, size: Float, colour: Color, semibold: Boolean = false, width: Float? = null) = measurer.measure(
-                value,
+                io.github.artcraftandroid.tooncraft.velro.Tr.t(value),
                 TextStyle(color = colour, fontSize = (size / fontScale).sp, fontFamily = Look.family, fontWeight = if (semibold) FontWeight.SemiBold else FontWeight.Normal),
                 constraints = if (width != null) Constraints(maxWidth = (width * u).toInt()) else Constraints(),
             )
@@ -244,7 +244,7 @@ private fun DrawScope.hierarchyRow(measurer: TextMeasurer, z: HierarchySizes, r:
     } else {
         gx + z.nameInset * u
     }
-    val name = measurer.measure(r.name, TextStyle(color = ink, fontSize = (z.nameSize / fontScale).sp, fontFamily = Look.family), maxLines = 1)
+    val name = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(r.name), TextStyle(color = ink, fontSize = (z.nameSize / fontScale).sp, fontFamily = Look.family), maxLines = 1)
     clipRect(gx, y, x + w, y + h) {
         drawText(name, topLeft = Offset(nameX, y + h / 2 - name.size.height / 2f))
     }

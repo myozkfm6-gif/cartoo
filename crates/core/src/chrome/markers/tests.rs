@@ -1,7 +1,7 @@
 use super::*;
 
 fn marker(index: u32, start: u32, end: u32, comment: &str) -> MarkerInfo {
-    MarkerInfo { index, start, end, comment: comment.to_owned(), colour: 0x7EC1D2, own_colour: false, looped: false }
+    MarkerInfo { index, start, end, comment: comment.to_owned(), colour: 0xF28B45, own_colour: false, looped: false }
 }
 
 fn pairs(v: &[f32]) -> Vec<(f32, f32)> {

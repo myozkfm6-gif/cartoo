@@ -82,7 +82,7 @@ private fun pillStyle(fontScale: Float, colour: Color) = TextStyle(
 /** Each marker's comment's width (interface units) in the pill's font, in the timeline's order. */
 fun markerTextWidths(measurer: TextMeasurer, markers: List<MarkerInfo>, density: Float, fontScale: Float): List<Float> {
     val style = pillStyle(fontScale, Color.White)
-    return markers.map { measurer.measure(it.comment, style).size.width / density }
+    return markers.map { measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(it.comment), style).size.width / density }
 }
 
 /**
@@ -105,7 +105,7 @@ fun DrawScope.drawMarkerStrip(views: List<MarkerView>, looks: MarkerLooks, measu
             style = Stroke(e),
         )
         if (v.comment.isNotEmpty() && v.textRight > v.textLeft) {
-            val text = measurer.measure(v.comment, pillStyle(fontScale, rgb(looks.text)))
+            val text = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(v.comment), pillStyle(fontScale, rgb(looks.text)))
             val room = v.textRight - v.textLeft
             val x = if (v.centred) v.textLeft + room / 2f - text.size.width / u / 2f else v.textLeft
             clipRect(v.textLeft * u, pill.y * u, v.textRight * u, (pill.y + pill.height) * u) {

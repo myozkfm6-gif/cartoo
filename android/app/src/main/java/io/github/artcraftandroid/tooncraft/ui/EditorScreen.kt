@@ -1235,7 +1235,7 @@ private fun Crumb(s: Session, vm: CanvasViewModel, path: SymbolPath) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val style = TextStyle(fontSize = units(z.crumbLabel), fontFamily = Look.family)
-    val wide = { text: String -> measurer.measure(text, style).size.width / density }
+    val wide = { text: String -> measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(text), style).size.width / density }
     val l = crumbLayout(wide(path.parent), wide(path.current))
     var held by remember { mutableStateOf(false) }
     val label = rgb(t.foreground).copy(alpha = 0.7f)

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -149,7 +148,7 @@ fun QuickGuideCard(s: Session, vm: CanvasViewModel, w: Float, h: Float) {
                 drawPath(path, rgb(shape.colour).copy(alpha = shape.alpha))
             }
             is GuideShape.Label -> {
-                val r = measurer.measure(shape.text, TextStyle(fontSize = (shape.size * k).toSp(), fontFamily = Look.family))
+                val r = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(shape.text), TextStyle(fontSize = (shape.size * k).toSp(), fontFamily = Look.family))
                 drawText(r, rgb(shape.colour).copy(alpha = shape.alpha), Offset(shape.x * k, shape.y * k - r.size.height / 2f))
             }
         }

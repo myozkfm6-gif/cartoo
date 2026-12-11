@@ -140,7 +140,7 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "io.github.artcraftandroid.tooncraft"
+        applicationId = "com.velro.studio"
         minSdk = minApi
         targetSdk = 36
         versionCode = appVersionCode

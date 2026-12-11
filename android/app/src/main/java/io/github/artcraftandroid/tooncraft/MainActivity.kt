@@ -31,6 +31,13 @@ import io.github.artcraftandroid.tooncraft.ui.EditorScreen
 import io.github.artcraftandroid.tooncraft.ui.InterfaceSized
 import io.github.artcraftandroid.tooncraft.ui.Look
 import io.github.artcraftandroid.tooncraft.ui.ProjectsScreen
+import io.github.artcraftandroid.tooncraft.velro.AdomiEngine
+import io.github.artcraftandroid.tooncraft.velro.ErrorCenter
+import io.github.artcraftandroid.tooncraft.velro.Severity
+import io.github.artcraftandroid.tooncraft.velro.StudioLink
+import io.github.artcraftandroid.tooncraft.velro.VelroNav
+import io.github.artcraftandroid.tooncraft.velro.VelroRoot
+import io.github.artcraftandroid.tooncraft.velro.VelroTheme
 
 /**
  * The app's two screens, the projects and the editor: a thin Compose shell over the core's library
@@ -121,6 +128,7 @@ class MainActivity : ComponentActivity() {
      * size keys (and the zoom keys, sizing the interface there).
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (VelroNav.section == VelroNav.ADOMI) return super.onKeyDown(keyCode, event)
         if (vm.exporting) return super.onKeyDown(keyCode, event)
         val name = when (keyCode) {
             in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> ('a' + (keyCode - KeyEvent.KEYCODE_A)).toString()
@@ -173,6 +181,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         Look.loadFonts(assets)
+        io.github.artcraftandroid.tooncraft.velro.Tr.enabled = io.github.artcraftandroid.tooncraft.velro.AdomiPrefs.studioArabic
+        io.github.artcraftandroid.tooncraft.velro.Tr.load(assets)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         hideSystemBars()
         val model = vm
@@ -183,10 +193,19 @@ class MainActivity : ComponentActivity() {
         // tablet's heat, battery saver, input devices, display and free space as they change
         FrameWatch.watch(window) { ms, parts -> model.session.noteInterfaceFrame(ms, parts) }
         DeviceWatch.start(this)
+        // أدومي يرسم داخل هذا المحرك نفسه: الرابط يُعطيه جلسة الاستوديو وطريقة الانتقال إلى قسمه
+        VelroNav.load()
+        AdomiEngine.studio = StudioLink(model) { VelroNav.select(VelroNav.STUDIO) }
+        askNotificationPermission()
         setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                InterfaceSized(model) {
-                    if (model.showingProjects) ProjectsScreen(model) else EditorScreen(model)
+            VelroTheme {
+                // الاستوديو يبقى بتخطيطه من اليسار لليمين (هندسة واجهته مطلقة)؛ نصوصه العربية تُرسم بشكل صحيح
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    VelroRoot(model) {
+                        InterfaceSized(model) {
+                            if (model.showingProjects) ProjectsScreen(model) else EditorScreen(model)
+                        }
+                    }
                 }
             }
         }
@@ -210,8 +229,19 @@ class MainActivity : ComponentActivity() {
         RunLog.tellLastRuns(applicationContext)
     }
 
+    /** Android 13+: the task notification needs a one-time permission (the app works without it). */
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("velro_ui", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_notifications", false)) return
+        prefs.edit().putBoolean("asked_notifications", true).apply()
+        runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4102) }
+            .onFailure { ErrorCenter.record("التطبيق", "الإشعارات", Severity.INFO, "تعذر طلب إذن الإشعارات: ${it.message}", it) }
+    }
+
     /** The app closes (not the screen made again for a change): the log's last line says so. */
     override fun onDestroy() {
+        if (isFinishing) AdomiEngine.studio = null
         FrameWatch.stop(window)
         DeviceWatch.stop(this)
         if (isFinishing && logStarted) {

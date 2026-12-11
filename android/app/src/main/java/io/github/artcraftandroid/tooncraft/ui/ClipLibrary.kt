@@ -29,7 +29,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -457,7 +456,7 @@ fun ClipLibrarySheet(s: Session, vm: CanvasViewModel, w: Float, h: Float, system
     // the tabs centred, or (a narrow screen) kept clear of the title as it reads
     val titleMeasurer = rememberTextMeasurer()
     val titleStyle = TextStyle(fontSize = units(z.titleSize), fontFamily = Look.family, fontWeight = FontWeight.Bold)
-    val titleWidth = (titleMeasurer.measure(view.title, titleStyle).size.width / density).coerceAtMost(170f)
+    val titleWidth = (titleMeasurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(view.title), titleStyle).size.width / density).coerceAtMost(170f)
     val tabsAt = sheetTabs(w, (if (view.inFolder) z.backNameX else z.titleX) + titleWidth)
     val segLeft = tabsAt.x
     val segTop = top + lz.segmentsTop
@@ -787,7 +786,7 @@ private fun ClipSelectBar(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current.density
     val style = TextStyle(fontSize = units(z.selectTextSize), fontFamily = Look.family)
-    val widths = labels.map { measurer.measure(it, style).size.width / density }
+    val widths = labels.map { measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(it), style).size.width / density }
     val xs = selectBarLayout(w, widths)
     shown.forEachIndexed { i, a ->
         val tw = widths.getOrElse(i) { 40f }
