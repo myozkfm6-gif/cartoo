@@ -24,11 +24,11 @@ fn the_play_cursors_menu_sets_and_deletes_markers_and_the_loops_bounds() {
         (menu.start.as_str(), menu.marker.as_str(), menu.end.as_str()),
         ("Start Loop", "Set Marker", "End Loop")
     );
-    // Set Marker: a one-frame marker on frame 4, the accent's colour at full strength (#F28B45 as
-    // the screen shows it; the light theme's #F28B45), its info to open
+    // Set Marker: a one-frame marker on frame 4, the accent's colour at full strength (#7EC1D2 as
+    // the screen shows it; the light theme's #016EFA), its info to open
     assert_eq!(e.cursor_action(CursorAction::Marker), Some(0));
     let m = &e.markers()[0];
-    assert_eq!((m.start, m.end, m.own_colour, m.colour), (4, 4, false, 0xF28B45));
+    assert_eq!((m.start, m.end, m.own_colour, m.colour), (4, 4, false, 0x7EC1D2));
     assert_eq!(e.timeline().markers.len(), 1);
     assert_eq!(e.cursor_menu().marker, "Delete Marker");
     // Delete Marker: gone; each one undo step
@@ -160,7 +160,7 @@ fn a_markers_colour_well_edits_it_through_the_picker_in_one_undo_step() {
     // the well opens on the accent; the picker's colours go to the marker (alpha dropped)
     assert!(e.edit_marker_colour(0));
     assert!(!e.edit_marker_colour(4));
-    assert_eq!(e.colour().rgb_hex(), 0xF28B45);
+    assert_eq!(e.colour().rgb_hex(), 0x7EC1D2);
     e.set_colour(Rgba::from_rgb_hex(0xFF0000).with_alpha(0.5));
     e.set_colour(Rgba::from_rgb_hex(0x00FF00));
     e.set_colour_hsv(240.0, 1.0, 1.0);
@@ -171,7 +171,7 @@ fn a_markers_colour_well_edits_it_through_the_picker_in_one_undo_step() {
     assert_ne!(e.colour().rgb_hex(), 0x0000FF);
     assert!(e.undo());
     assert!(!e.markers()[0].own_colour);
-    assert_eq!(e.markers()[0].colour, 0xF28B45);
+    assert_eq!(e.markers()[0].colour, 0x7EC1D2);
 }
 
 #[test]
