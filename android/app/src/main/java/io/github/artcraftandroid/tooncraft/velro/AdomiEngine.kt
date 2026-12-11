@@ -123,9 +123,11 @@ object AdomiEngine {
         if (!AdomiPrefs.hasProvider()) {
             val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
             val topic = io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)
-            if (topic == null && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
+            // سؤال عن الرسم ← معرفة؛ وصف مشهد بلا سؤال ← رسم
+            val asks = Regex("(^|\\s)(كيف|شلون|شنو|ليش|لماذا|علمني|اشرح|نصيحه|نصائح|طريقه|how|what|why|tips|explain)(\\s|$)|[؟?]").containsMatchIn(Art.norm(text) + (if (text.contains('؟') || text.contains('?')) " ?" else ""))
+            if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
             val reply = if (topic != null) "📘 ${topic.title}\n\n${topic.body}\n\n(أجبتك من معرفتي الفنية بدون مزود. للمحادثة الحرة أضف مزوداً من إعدادات النموذج.)"
-            else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• اسألني عن الرسم: الوجه، الجسم، الألوان، الخلفيات، الحركة، الخطوط.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
+            else "ما مربوط بمزود ذكاء حالياً، بس أكدر أساعدك:\n• اكتب «ارسم» وبعدها اللي تريده، مثل: ارسم قطة برتقالية بحديقة وقت الغروب، أو ارسم قلعة فوق جبل بالليل.\n• اسألني عن الرسم: الوجه، الشعر، الجسم، الملابس، الحيوانات، الألوان والإضاءة، الخلفيات، التكوين، الحركة، مزامنة الفم، الخطوط، وطريقة استعمال أدوات الاستوديو.\n• للمحادثة الحرة افتح إعدادات النموذج وأضف مزوداً ومفتاحه."
             addMsg(cid, ChatMsg(replyId, "assistant", reply, System.currentTimeMillis()))
             persist(); return
         }

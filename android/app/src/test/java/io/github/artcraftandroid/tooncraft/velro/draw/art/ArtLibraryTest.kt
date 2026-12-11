@@ -115,6 +115,11 @@ class ArtLibraryTest {
         assertEquals("background", ArtKnowledge.answer("علمني ارسم خلفية جبال")?.id)
         assertEquals("motion", ArtKnowledge.answer("شلون اسوي حركة مشي")?.id)
         assertEquals(null, ArtKnowledge.answer("شلونك اليوم"))
+        assertEquals("hair", ArtKnowledge.answer("كيف ارسم شعر طويل")?.id)
+        assertEquals("lipsync", ArtKnowledge.answer("شلون اسوي مزامنة الشفاه مع الصوت")?.id)
+        assertEquals("studio", ArtKnowledge.answer("كيف اضيف عظام للشخصية")?.id)
+        assertEquals("clothes", ArtKnowledge.answer("طيات الفستان")?.id)
+        assertEquals("composition", ArtKnowledge.answer("نصيحة بالتكوين")?.id)
         assertTrue(ArtKnowledge.forPlanner().contains("8 px"))
     }
 
