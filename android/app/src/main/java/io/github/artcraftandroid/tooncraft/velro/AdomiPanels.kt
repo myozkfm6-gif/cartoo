@@ -110,6 +110,8 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
     var online by remember { mutableStateOf(AdomiPrefs.allowOnlineImages) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
+    var models by remember(provider) { mutableStateOf<List<String>>(emptyList()) }
+    var filter by remember(provider) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val saved = AdomiPrefs.key(provider).isNotBlank()
 
@@ -132,9 +134,43 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
             Ltr {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Field("Base URL", url, { url = it }, ltr = true)
+                    io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(url).let { n ->
+                        if (url.isNotBlank() && n.error != null) Text(n.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        else if (n.url != null && n.url != url.trim()) Text("سيُستعمل: ${n.url}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
                     Field("Model", model, { model = it }, ltr = true)
                     Field("Vision model (للصور)", vision, { vision = it }, ltr = true)
                     Field(if (saved) "API Key (محفوظ — اكتب مفتاحاً جديداً لاستبداله)" else "API Key", key, { key = it }, ltr = true, secret = true)
+                }
+            }
+            OutlinedButton(enabled = !testing, onClick = {
+                testing = true; status = "جارٍ جلب النماذج…"
+                scope.launch {
+                    status = try {
+                        val k = key.ifBlank { AdomiPrefs.key(provider) }
+                        val r = io.github.artcraftandroid.tooncraft.velro.ai.ModelCatalog.fetch(url, k)
+                        models = r.models
+                        if (r.baseUrl != url.trim()) url = r.baseUrl
+                        "وُجد ${r.models.size} نموذجاً. اختر واحداً من القائمة."
+                    } catch (e: Throwable) {
+                        val p = io.github.artcraftandroid.tooncraft.velro.ai.ModelCatalog.classify(e)
+                        ErrorCenter.record("إعدادات النموذج", "فشل جلب النماذج", Severity.WARNING, e.message ?: p.ar, e)
+                        "تعذر جلب النماذج: ${e.message ?: p.ar}. تستطيع كتابة اسم النموذج يدوياً."
+                    }
+                    testing = false
+                }
+            }) { Text("جلب النماذج") }
+            if (models.isNotEmpty()) {
+                Field("بحث في النماذج", filter, { filter = it }, ltr = true)
+                val shown = models.filter { filter.isBlank() || it.contains(filter.trim(), true) }.take(60)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    shown.forEach { m ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(m, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            TextButton(onClick = { model = m }) { Text(if (model == m) "✔ للمحادثة" else "للمحادثة") }
+                            TextButton(onClick = { vision = m }) { Text(if (vision == m) "✔ للصور" else "للصور") }
+                        }
+                    }
                 }
             }
             Text("حرارة الإبداع: ${"%.1f".format(Locale.ROOT, temp)}", style = MaterialTheme.typography.bodyMedium)
@@ -157,6 +193,8 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { save(); status = "تم الحفظ." }) { Text("حفظ") }
                 OutlinedButton(enabled = !testing, onClick = {
+                    val n = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(url)
+                    if (n.url != null) url = n.url
                     save(); testing = true; status = "جارٍ اختبار الاتصال…"
                     scope.launch {
                         status = try {
@@ -172,7 +210,7 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
             }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Text(
-                "المفتاح يُحفظ في تخزين التطبيق الخاص على جهازك فقط، ولا يظهر في سجل الأخطاء ولا في أي تقرير.",
+                "المفتاح يُشفَّر بمخزن مفاتيح أندرويد على جهازك فقط، ولا يظهر في سجل الأخطاء ولا في أي تقرير." + (if (saved) " المحفوظ الآن: ${io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.mask(AdomiPrefs.key(provider))}" else ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

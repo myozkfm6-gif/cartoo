@@ -21,6 +21,9 @@ object Providers {
         Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-oss-120b:free", "google/gemini-2.0-flash-exp:free"),
         Provider("openai", "OpenAI", "https://api.openai.com/v1", "gpt-4o-mini", "gpt-4o-mini"),
         Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat", ""),
+        Provider("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash", "gemini-2.5-flash"),
+        Provider("anthropic", "Anthropic", "https://api.anthropic.com/v1", "claude-sonnet-5-5", "claude-sonnet-5-5"),
+        Provider("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-large-latest", "pixtral-large-latest"),
         Provider("custom", "مخصص", "", "", ""),
     )
     fun byId(id: String) = presets.firstOrNull { it.id == id } ?: presets[0]
@@ -41,13 +44,23 @@ object AdomiPrefs {
     fun baseUrl(id: String) = sp.getString("url_$id", null) ?: Providers.byId(id).baseUrl
     fun model(id: String) = sp.getString("model_$id", null) ?: Providers.byId(id).model
     fun visionModel(id: String) = sp.getString("vmodel_$id", null) ?: Providers.byId(id).visionModel
-    fun key(id: String) = sp.getString("key_$id", "") ?: ""
+    /** المفتاح مشفر بـ Android Keystore؛ القيم القديمة غير المشفرة تُنقل وتُحذف عند أول قراءة. */
+    fun key(id: String): String {
+        sp.getString("key_$id", null)?.let { old ->
+            val moved = old.isBlank() || runCatching { sp.edit().putString("ekey_$id", io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.encrypt(old.trim())).apply() }.isSuccess
+            if (moved) sp.edit().remove("key_$id").apply()
+            return old.trim()
+        }
+        val enc = sp.getString("ekey_$id", "") ?: ""
+        return if (enc.isBlank()) "" else io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.decrypt(enc)
+    }
+    fun clearKey(id: String) = sp.edit().remove("ekey_$id").remove("key_$id").apply()
     fun save(id: String, url: String, model: String, vision: String, key: String?) {
         val ed = sp.edit()
         ed.putString("url_$id", url.trim())
         ed.putString("model_$id", model.trim())
         ed.putString("vmodel_$id", vision.trim())
-        if (key != null) ed.putString("key_$id", key.trim())
+        if (key != null && key.isNotBlank()) ed.putString("ekey_$id", io.github.artcraftandroid.tooncraft.velro.ai.SecretStore.encrypt(key.trim())).remove("key_$id")
         ed.apply()
     }
 

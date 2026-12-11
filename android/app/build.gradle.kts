@@ -249,6 +249,7 @@ dependencies {
     implementation(libs.androidx.input.motionprediction)
     implementation(libs.jna) { artifact { type = "aar" } }
     testImplementation(libs.junit)
+    testImplementation(libs.json)
 }
 
 // The unit tests check the version code against the commits (VersionCodeTest).
