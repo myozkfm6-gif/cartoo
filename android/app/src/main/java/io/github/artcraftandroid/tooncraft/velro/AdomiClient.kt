@@ -30,12 +30,12 @@ object AdomiClient {
         temperature: Float = AdomiPrefs.temperature,
         onDelta: (String) -> Unit = {},
     ): String = withContext(Dispatchers.IO) {
-        val base = AdomiPrefs.baseUrl(providerId).trim().trimEnd('/')
+        val norm = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.normalize(AdomiPrefs.baseUrl(providerId))
+        val base = norm.url ?: throw AiException("عنوان الخدمة غير صالح: ${norm.error}")
         val key = AdomiPrefs.key(providerId)
         val model = if (useVision && AdomiPrefs.visionModel(providerId).isNotBlank()) AdomiPrefs.visionModel(providerId) else AdomiPrefs.model(providerId)
-        if (base.isBlank()) throw AiException("لم تُحدَّد عنوان الخدمة. افتح إعدادات النموذج وأدخله.")
         if (model.isBlank()) throw AiException("لم يُحدَّد اسم النموذج. افتح إعدادات النموذج وأدخله.")
-        val isLocalHost = base.contains("://127.0.0.1") || base.contains("://localhost")
+        val isLocalHost = io.github.artcraftandroid.tooncraft.velro.ai.ProviderUrl.let { u -> java.net.URI(base).host.let { u.isLocal(it) || u.isPrivate(it) } }
         if (key.isBlank() && !isLocalHost) throw AiException("لم يُدخَل مفتاح API لهذا المزوّد. افتح إعدادات النموذج وأدخله.")
 
         val body = JSONObject().apply {
@@ -57,7 +57,7 @@ object AdomiClient {
         }
 
         val conn = try { URL("$base/chat/completions").openConnection() as HttpURLConnection }
-        catch (e: Exception) { throw AiException("عنوان الخدمة غير صالح") }
+        catch (e: Exception) { throw AiException("عنوان الخدمة غير صالح: $base") }
         val job = currentCoroutineContext()[Job]
         val handle = job?.invokeOnCompletion { runCatching { conn.disconnect() } }
         try {
@@ -75,11 +75,12 @@ object AdomiClient {
                 throw AiException(explain(code, err), code)
             }
             val sb = StringBuilder()
+            val raw = StringBuilder()
             BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { r ->
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     val line = r.readLine() ?: break
-                    if (!line.startsWith("data:")) continue
+                    if (!line.startsWith("data:")) { if (raw.length < 200_000) raw.append(line).append('\n'); continue }
                     val data = line.removePrefix("data:").trim()
                     if (data == "[DONE]") break
                     if (data.isEmpty()) continue
@@ -89,6 +90,12 @@ object AdomiClient {
                     }.getOrDefault("")
                     if (piece.isNotEmpty() && piece != "null") { sb.append(piece); onDelta(piece) }
                 }
+            }
+            if (sb.isEmpty() && raw.isNotBlank()) {
+                // بعض الخدمات تتجاهل البث وترسل رداً واحداً كاملاً
+                runCatching {
+                    JSONObject(raw.toString()).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content", "").orEmpty()
+                }.getOrDefault("").takeIf { it.isNotBlank() && it != "null" }?.let { sb.append(it); onDelta(it) }
             }
             if (sb.isEmpty()) throw AiException("وصل رد فارغ من النموذج. جرّب نموذجاً آخر أو أعد المحاولة.")
             sb.toString()

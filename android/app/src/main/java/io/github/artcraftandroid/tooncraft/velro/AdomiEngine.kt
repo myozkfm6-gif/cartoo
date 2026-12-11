@@ -141,16 +141,6 @@ object AdomiEngine {
         activeTask = taskId
     }
 
-    private val plannerPrompt = """You are a professional 2D cartoon animation artist. Reply with ONE JSON object only (no prose, no markdown fences) describing a drawing on a SQUARE canvas. Coordinates are normalised 0..1 (x to the right, y downward).
-Style: hand-drawn 2D animation / cartoon, flowing organic curved outlines with a slightly imperfect hand-made feel, expressive and appealing character design, flat cartoon colours. NOT geometric primitives, NOT ruler-straight lines (use straight lines only where the subject truly is straight).
-Rules:
-- Use many points per stroke (14 to 40) so the curve is smooth. Close a shape by repeating its first point.
-- Draw in this order: large background shapes, main outlines, then details (eyes, mouth, fur, leaves, windows).
-- The main subject fills about 70% of the canvas and is centred.
-- After the strokes, list "fills": ONE point strictly INSIDE each closed region, with its flat colour. Include the background by filling a point near a corner. A fill only works if its region is closed by strokes.
-- Max 60 strokes and 40 fills.
-Schema: {"title":"short name","strokes":[{"color":"#RRGGBB","w":"thin|normal|thick","pts":[[x,y],[x,y]]}],"fills":[{"color":"#RRGGBB","at":[x,y]}]}"""
-
     private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
         val link = studio
         val stateId = UUID.randomUUID().toString()
@@ -167,27 +157,43 @@ Schema: {"title":"short name","strokes":[{"color":"#RRGGBB","w":"thin|normal|thi
             try {
                 val pid = AdomiPrefs.providerId
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
-                val userAsk = if (subject != null) "ارسم: $subject بأسلوب أنيميشن ثنائي الأبعاد." else "ارسم الآن حسب كل ما اتفقنا عليه في هذه المحادثة بأسلوب أنيميشن ثنائي الأبعاد."
-                val ctxMsgs = if (subject == null) history(cid, 14).dropLast(1) else emptyList()
-                val msgs = listOf(AiMessage("system", plannerPrompt + AdomiMemory.asPrompt())) + ctxMsgs + AiMessage("user", userAsk, encoded)
-                TaskCenter.update(control.id, 0.05f, "طلب خطة الرسم من النموذج")
-                val reply = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty(), maxTokens = 4000, temperature = 0.6f)
+                // المحادثة السابقة والصور تُلخَّص إلى وصف نصي واحد، فالمخطط يعمل بطلبات قصيرة مستقلة
+                var request = subject ?: ""
+                if (subject == null || encoded.isNotEmpty()) {
+                    TaskCenter.update(control.id, 0.02f, if (encoded.isNotEmpty()) "أدومي يقرأ الصور" else "أدومي يلخص ما اتفقنا عليه")
+                    val ask = if (subject != null) "Describe precisely, in English, what should be drawn for: $subject. Use the attached images as reference (shapes, colours, pose, details). 120 words max, plain text." else "From our conversation above, describe precisely, in English, the drawing we agreed on: subject, pose, shapes, colours, background, details. 120 words max, plain text."
+                    val ctxMsgs = if (subject == null) history(cid, 14).dropLast(1) else emptyList()
+                    val msgs = listOf(AiMessage("system", "You turn requests into a precise drawing brief for a 2D cartoon artist." + AdomiMemory.asPrompt())) + ctxMsgs + AiMessage("user", ask, encoded)
+                    request = AdomiClient.chat(pid, msgs, useVision = encoded.isNotEmpty(), maxTokens = 400, temperature = 0.4f)
+                        .let { io.github.artcraftandroid.tooncraft.velro.draw.PlanText.clean(it) }.trim().take(900)
+                    if (request.isBlank()) request = subject ?: "a cute cartoon character"
+                }
                 control.checkpoint()
-                val plan = DrawPlan.parse(reply)
                 withContext(Dispatchers.Main) {
-                    setText(cid, stateId, "الخطة جاهزة: «${plan.title}» (${plan.strokes.size} خط، ${plan.fills.size} تعبئة). فتحت استوديو الرسم وأبدأ الآن…")
+                    setText(cid, stateId, "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")
                     link.showStudio()
                 }
-                DrawingBridge.run(link.vm, plan, control) { p, note ->
-                    TaskCenter.update(control.id, 0.1f + 0.9f * p, note)
+                val model = io.github.artcraftandroid.tooncraft.velro.draw.PlanModel { system, user, max ->
+                    AdomiClient.chat(pid, listOf(AiMessage("system", system), AiMessage("user", user)), useVision = false, maxTokens = max, temperature = 0.5f)
                 }
-                withContext(Dispatchers.Main) { setText(cid, stateId, "انتهى تنفيذ الرسم «${plan.title}» داخل الاستوديو. افتح قسم الاستوديو لتراجعه وتعدّل عليه بالفرش والطبقات.") }
-                "رسم ${plan.title}"
+                val memory = AdomiMemory.asPrompt().take(1500)
+                val r = DrawingBridge.run(link.vm, model, request, if (memory.isBlank()) "" else "\nKnown facts about the user and their characters:$memory", control) { p, note ->
+                    TaskCenter.update(control.id, 0.05f + 0.95f * p, note)
+                }
+                val extra = buildString {
+                    if (r.partsSkipped.isNotEmpty()) append("\nتجاوزت أجزاء لم يُرجع النموذج لها خطوطاً صالحة: ${r.partsSkipped.joinToString("، ")}.")
+                    if (r.strokesRefused > 0) append("\nرفض المحرك ${r.strokesRefused} ضربة.")
+                    if (r.fillsMissed > 0) append("\n${r.fillsMissed} تعبئة لم تجد منطقة مغلقة.")
+                }
+                withContext(Dispatchers.Main) {
+                    setText(cid, stateId, "انتهى رسم «${r.title}»: ${r.strokesDrawn} ضربة و${r.fillsDone} تعبئة على طبقتين (خطوط وألوان).$extra\nكل ضربة خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
+                }
+                "رسم ${r.title}"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { setText(cid, stateId, "أوقفت الرسم. ما رُسم حتى الآن يبقى على اللوحة ويمكنك إكماله.") }
                 throw e
             } catch (e: Throwable) {
-                val msg = if (e is AiException) e.message ?: "فشل الرسم" else "تعذر إكمال الرسم: ${e.message ?: e.javaClass.simpleName}"
+                val msg = if (e is AiException || e is StudioException || e is io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure) e.message ?: "فشل الرسم" else "تعذر إكمال الرسم: ${e.message ?: e.javaClass.simpleName}"
                 ErrorCenter.record("الرسم", "فشل تنفيذ الرسم", Severity.ERROR, msg, e)
                 withContext(Dispatchers.Main) { setText(cid, stateId, msg, error = true) }
                 throw e
