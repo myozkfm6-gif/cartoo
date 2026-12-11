@@ -106,12 +106,44 @@ fn to_linear(p: [u8; 4]) -> [f32; 4] {
     [c(p[0]), c(p[1]), c(p[2]), a]
 }
 
+/// The byte an opaque channel in linear light stores: what `(gamma(v) * 255).round()` gives,
+/// found among the linear values where each byte starts instead of raising to a power (a big
+/// smudge stores hundreds of thousands of pixels a move).
+fn opaque_byte(v: f32) -> u8 {
+    static STARTS: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    // (byte b from where gamma reaches b − ½: the least v whose gamma rounds to b)
+    let starts = STARTS.get_or_init(|| {
+        std::array::from_fn(|b| {
+            if b == 0 {
+                return f32::NEG_INFINITY;
+            }
+            let want = b as f32 - 0.5;
+            // the least float whose gamma × 255 reaches b − ½, by halving between the bytes' linear values
+            let (mut lo, mut hi) = (linear((b as f32 - 1.0) / 255.0), linear(b as f32 / 255.0));
+            for _ in 0..64 {
+                let mid = lo + (hi - lo) / 2.0;
+                if mid <= lo || mid >= hi {
+                    break;
+                }
+                if gamma(mid) * 255.0 >= want { hi = mid } else { lo = mid }
+            }
+            if gamma(lo) * 255.0 >= want { lo } else { hi }
+        })
+    });
+    let v = v.clamp(0.0, 1.0);
+    // the last byte whose start is at or under v
+    (starts.partition_point(|&s| s <= v) - 1) as u8
+}
+
 /// Premultiplied linear light back to stored bytes.
 fn to_bytes(p: [f32; 4]) -> [u8; 4] {
     let a = p[3].clamp(0.0, 1.0);
     let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
     if a <= 0.0 {
         return [0; 4];
+    }
+    if a >= 1.0 {
+        return [opaque_byte(p[0]), opaque_byte(p[1]), opaque_byte(p[2]), 255];
     }
     let c = |v: f32| byte(gamma((v / a).clamp(0.0, 1.0)) * a);
     [c(p[0]), c(p[1]), c(p[2]), byte(a)]
@@ -894,6 +926,23 @@ mod tests {
                 assert!(worst > 1, "a run of stamps mixed once is not stamp after stamp");
             }
         }
+    }
+
+    #[test]
+    fn an_opaque_colour_stores_the_byte_its_power_rounds_to() {
+        let slow = |v: f32| (gamma(v) * 255.0).round().clamp(0.0, 255.0) as u8;
+        for i in 0..=200_000u32 {
+            let v = i as f32 / 200_000.0;
+            assert_eq!(opaque_byte(v), slow(v), "{v}");
+        }
+        for b in 0..=255u8 {
+            let v = linear_byte(b);
+            assert_eq!(opaque_byte(v), b);
+            assert_eq!(opaque_byte(v.next_up()), slow(v.next_up()));
+            assert_eq!(opaque_byte(v.next_down()), slow(v.next_down()));
+        }
+        assert_eq!(opaque_byte(-1.0), 0);
+        assert_eq!(opaque_byte(2.0), 255);
     }
 
     #[test]
