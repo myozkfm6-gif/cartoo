@@ -272,4 +272,30 @@ object Props {
             seed(colour, 8000f, Pt(-40f, -158f)); seed(Palettes.mix(colour, 0xFFFFFF, 0.45f), 8000f, Pt(0f, -162f)); seed(colour, 8000f, Pt(40f, -158f))
         }
     }
+    /** فراشة بجناحين مزدوجين ونقاط، ترفرف في السماء أو فوق الزهور. */
+    fun butterfly(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0xF29BB5) = p.at(x, y, s) {
+        named("فراشة") {
+            for (k in listOf(-1f, 1f)) {
+                ellipse(k * 26f, -14f, 26f, 20f, fill = colour, rot = k * -0.5f, wobble = 0.2f, n = 22)
+                ellipse(k * 20f, 16f, 17f, 13f, fill = Palettes.mix(colour, 0xFFFFFF, 0.35f), rot = k * 0.5f, wobble = 0.2f, n = 18)
+                ellipse(k * 30f, -16f, 7f, 6f, fill = 0xFFF8EE, wobble = 0f, n = 10)
+                line(Pen.quad(Pt(k * 3f, -26f), Pt(k * 8f, -44f), Pt(k * 16f, -50f), 6), wobble = 0f, smooth = false, structural = false)
+            }
+            ellipse(0f, 0f, 5f, 26f, fill = 0x4A3A30, wobble = 0f, n = 14)
+        }
+    }
+
+    /** طائرة ورقية (معيّن بشريطين ملونين) وخيطها وذيلها. */
+    fun kite(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0xE0453A) = p.at(x, y, s) {
+        named("طائرة ورقية") {
+            val top = Pt(0f, -60f); val right = Pt(40f, 0f); val bottom = Pt(0f, 80f); val left = Pt(-40f, 0f)
+            shape(listOf(top, right, bottom, left), fill = null, smooth = false, wobble = 0f)
+            line(listOf(top, bottom), wobble = 0f, smooth = false)
+            line(listOf(left, right), wobble = 0f, smooth = false)
+            seed(colour, 9000f, Pt(-14f, -16f)); seed(0xF7D046, 9000f, Pt(14f, -16f))
+            seed(0xF7D046, 9000f, Pt(-12f, 24f)); seed(colour, 9000f, Pt(12f, 24f))
+            line(Pen.bez(bottom, Pt(30f, 130f), Pt(-30f, 170f), Pt(10f, 220f), 16), wobble = 0f, smooth = false, structural = false)
+            for ((dx, dy) in listOf(Pair(16f, 128f), Pair(-6f, 168f), Pair(4f, 206f))) ellipse(dx, dy, 8f, 5f, fill = listOf(colour, 0x4F8FE0, 0xF7D046)[(dy / 40).toInt() % 3], rot = 0.6f, wobble = 0f, n = 10)
+        }
+    }
 }

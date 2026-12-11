@@ -69,6 +69,8 @@ class ArtLibraryTest {
         "lake_night_deer" to "بحيرة بالليل وأرنب",
         "penguins_snow" to "بطريقين بالثلج",
         "frog_lake_panda" to "ضفدع وباندا عند البحيرة",
+        "kite_butterflies" to "بنت تطير طائرة ورقية وثلاث فراشات في الحديقة",
+        "generic_animal" to "ارسم حيوان لطيف بالغابة",
         "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",
     )
 
@@ -159,6 +161,10 @@ class ArtLibraryTest {
         // «باندا» و«صحرا» لا تفسدهما إزالة الألف
         assertEquals(listOf("panda"), Composer.parse("باندا").items.map { it.kind })
         assertEquals(Backdrop.DESERT, Composer.parse("صحرا").backdrop)
+        // الطائرة الورقية لا تُقرأ طائراً، والفراشات في السماء
+        assertEquals(listOf("girl", "kite"), Composer.parse("بنت تطير طائرة ورقية").items.map { it.kind })
+        assertEquals(listOf("bird"), Composer.parse("طائر").items.map { it.kind })
+        assertEquals(3, Composer.parse("ثلاث فراشات فوق الحديقة").items.single { it.kind == "butterfly" }.count)
     }
 
     @Test
