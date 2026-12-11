@@ -67,6 +67,7 @@ class ArtLibraryTest {
         "underwater_fish" to "ثلاث سمكات تحت البحر",
         "lake_sunset_boat" to "بحيرة بين الجبال وقت الغروب وقارب",
         "lake_night_deer" to "بحيرة بالليل وأرنب",
+        "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",
     )
 
     @Test fun every_scene_is_composed_with_closed_coloured_regions() {
@@ -153,6 +154,11 @@ class ArtLibraryTest {
         assertTrue(c.groups.any { it.name == "النهر" } && c.groups.any { it.name == "الشلال" })
         assertTrue(Composer.compose(Composer.parse("مدينة ممطرة")).groups.any { it.name == "المطر" })
         assertEquals(Backdrop.UNDERWATER, Composer.parse("سمكة تحت الماء").backdrop)
+        val g = Composer.parse("بنت شعرها اشقر وفستان وردي وقطة حمراء")
+        assertEquals(0xF2CF6B, g.items.first { it.kind == "girl" }.hair)
+        assertEquals(0xE0453A, g.items.first { it.kind == "cat" }.colour)
+        assertEquals(null, g.items.first { it.kind == "cat" }.hair)
+        assertEquals(0xF2CF6B, Composer.parse("a blonde girl").items.single().hair)
         val sm = Composer.parse("ارسم رجل ثلج")
         assertEquals(Backdrop.SNOW, sm.backdrop); assertEquals(listOf("snowman"), sm.items.map { it.kind })
         assertEquals(Weather.RAIN, Composer.parse("بنت مع مظلة").weather)

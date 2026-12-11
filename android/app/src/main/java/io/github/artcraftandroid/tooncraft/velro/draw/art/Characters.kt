@@ -316,7 +316,7 @@ object Characters {
         }
     }
 
-    fun draw(p: Pen, kind: String, x: Float, y: Float, s: Float, colour: Int?, mood: Mood, flip: Boolean) {
+    fun draw(p: Pen, kind: String, x: Float, y: Float, s: Float, colour: Int?, mood: Mood, flip: Boolean, hair: Int? = null) {
         when (kind) {
             "cat" -> cat(p, x, y, s, colour ?: 0xF2A65A, mood, flip)
             "dog" -> dog(p, x, y, s, colour ?: 0xC98C58, mood, flip)
@@ -325,8 +325,8 @@ object Characters {
             "bird" -> bird(p, x, y, s, colour ?: 0x5BA8E0, mood, flip)
             // السمكات بلا لون مطلوب تتنوع ألوانها حسب موضعها
             "fish" -> fish(p, x, y, s, colour ?: listOf(0xF28B45, 0xF5C842, 0x5AA9E6, 0xE86A8E)[kotlin.math.abs((x / 37f).toInt()) % 4], mood, flip)
-            "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, mood = mood, flip = flip)
-            "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, mood = mood, flip = flip)
+            "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, hair = hair ?: 0x4A3226, mood = mood, flip = flip)
+            "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, hair = hair ?: 0x4A3226, mood = mood, flip = flip)
             "adomi" -> adomi(p, x, y, s, mood)
             "duck" -> duck(p, x, y, s, colour ?: 0xF7D046, mood, flip)
             "fox" -> fox(p, x, y, s, colour ?: 0xE8782E, mood, flip)

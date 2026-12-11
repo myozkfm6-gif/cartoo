@@ -99,6 +99,7 @@ object Palettes {
         "ابيض" to 0xFAFAF7, "white" to 0xFAFAF7, "بيضا" to 0xFAFAF7, "بيضاء" to 0xFAFAF7,
         "اسود" to 0x3A3A44, "black" to 0x3A3A44, "سودا" to 0x3A3A44, "سوداء" to 0x3A3A44,
         "رمادي" to 0x9A9AA6, "grey" to 0x9A9AA6, "gray" to 0x9A9AA6, "رماديه" to 0x9A9AA6,
+        "اشقر" to 0xF2CF6B, "شقرا" to 0xF2CF6B, "شقراء" to 0xF2CF6B, "blonde" to 0xF2CF6B, "blond" to 0xF2CF6B,
         "ذهبي" to 0xE8B83A, "gold" to 0xE8B83A, "فضي" to 0xC8CCD6, "silver" to 0xC8CCD6,
     )
 }

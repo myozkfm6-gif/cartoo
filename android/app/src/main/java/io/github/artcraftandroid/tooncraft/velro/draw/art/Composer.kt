@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** عنصر مطلوب في المشهد. [where]: "sky" أو "ground" أو null (حسب النوع). */
-data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY)
+data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY, val hair: Int? = null)
 
 /** وصف المشهد: الخلفية، الوقت، والعناصر. */
 data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR)
@@ -133,6 +133,7 @@ object Composer {
         var pendingColour: Int? = null
         var lastKind: String? = null
         var big = false; var small = false
+        var hairWindow = 0; var pendingHair: Int? = null
         for (raw in toks) {
             val variants = stem(raw)
             variants.firstNotNullOfOrNull { numbers[it] ?: it.toIntOrNull()?.takeIf { n -> n in 2..6 } }?.let { pendingCount = it; continue }
@@ -143,13 +144,24 @@ object Composer {
             if (variants.any { it in setOf("كبير", "كبيره", "ضخم", "عملاق", "big", "huge", "giant") }) big = true
             if (variants.any { it in setOf("صغير", "صغيره", "صغار", "small", "little", "tiny") }) small = true
             val colour = variants.firstNotNullOfOrNull { Palettes.named[it] }
+            // «شعرها أشقر» / «بشعر أحمر»: اللون التالي للشعر لا للملابس
+            if (variants.any { it in setOf("شعر", "شعرها", "شعره", "hair", "haired") }) { hairWindow = 3; continue }
+            val blonde = variants.any { it in setOf("اشقر", "شقرا", "شقراء", "blonde", "blond") }
+            if (hairWindow > 0) hairWindow--
+            if ((hairWindow > 0 || blonde) && colour != null) {
+                hairWindow = 0
+                val lk = lastKind
+                if (lk != null) items[lk] = items[lk]!!.copy(hair = colour) else pendingHair = colour
+                continue
+            }
             val kind = match(characters, raw) ?: match(props, raw)
             if (kind != null) {
                 // «قطتين» = اثنتان
                 val dual = (raw.endsWith("ين") || raw.endsWith("ان")) && kind !in setOf("boy", "snowman") && pendingCount == 1 && raw.length > 4
                 val count = if (dual) 2 else pendingCount
                 val prev = items[kind]
-                items[kind] = ItemSpec(kind, max(count, prev?.count ?: 1), pendingColour ?: prev?.colour, big || prev?.big == true, small || prev?.small == true)
+                items[kind] = ItemSpec(kind, max(count, prev?.count ?: 1), pendingColour ?: prev?.colour, big || prev?.big == true, small || prev?.small == true, hair = pendingHair ?: prev?.hair)
+                pendingHair = null
                 lastKind = kind; pendingCount = 1; pendingColour = null; big = false; small = false
             } else if (colour != null) {
                 // اللون بعد الاسم (قطة برتقالية) أو قبله (برتقالي قطة)
@@ -365,7 +377,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             "fence" -> Props.fence(p, x, y, sc)
             "cactus" -> Props.cactus(p, x, y, sc)
             "pyramid" -> Props.pyramid(p, x, y, sc, pal)
-            else -> Characters.draw(p, s.kind, x, y, sc, s.colour, s.mood, pl.flip)
+            else -> Characters.draw(p, s.kind, x, y, sc, s.colour, s.mood, pl.flip, s.hair)
         }
     }
 
