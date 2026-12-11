@@ -111,6 +111,7 @@ object Composer {
     private val generics = mapOf(
         "animal" to listOf("حيوان", "حيوانات", "حيوانه", "حيوانا", "animal", "animals", "pet"),
         "person" to listOf("شخصيه", "شخص", "انسان", "بطل", "بطله", "person", "character", "hero"),
+        "sky" to listOf("شمس", "مشمس", "مشمسه", "سماء", "سما", "sun", "sunny", "sky"),
         "scenery" to listOf("منظر", "مناظر", "طبيعه", "طبيعي", "خلفيه", "landscape", "scenery", "nature", "background"),
     )
     private val times = mapOf(
