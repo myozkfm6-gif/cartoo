@@ -33,6 +33,8 @@ object Composer {
     private fun stem(w: String): List<String> {
         val out = linkedSetOf(w)
         for (pre in listOf("وال", "بال", "فال", "كال", "لل", "ال", "و", "ب", "ل", "ف")) if (w.startsWith(pre) && w.length - pre.length >= 2) out.add(w.removePrefix(pre))
+        // تنوين النصب: «كلباً كرتونياً» ← «كلب كرتوني»
+        for (x in out.toList()) if (x.endsWith("ا") && x.length >= 4 && !x.endsWith("اا")) out.add(x.dropLast(1))
         for (x in out.toList()) {
             for (suf in listOf("ات", "ين", "ون", "ه", "ها", "ان")) if (x.endsWith(suf) && x.length - suf.length >= 2) out.add(x.removeSuffix(suf))
             // التاء المربوطة قبل الضمير: «غرفتها» ← «غرفه»، «قطتي» ← «قطه»
@@ -100,6 +102,12 @@ object Composer {
         Backdrop.MEADOW to listOf("حديقه", "حدائق", "مرج", "حقل", "عشب", "garden", "meadow", "park", "field", "grass"),
         Backdrop.CASTLE to listOf(),
     )
+    /** كلمات عامة بلا نوع محدد: يختار أدومي حيواناً أو شخصية، أو منظراً طبيعياً. */
+    private val generics = mapOf(
+        "animal" to listOf("حيوان", "حيوانات", "حيوانه", "حيوانا", "animal", "animals", "pet"),
+        "person" to listOf("شخصيه", "شخص", "انسان", "بطل", "بطله", "person", "character", "hero"),
+        "scenery" to listOf("منظر", "مناظر", "طبيعه", "طبيعي", "خلفيه", "landscape", "scenery", "nature", "background"),
+    )
     private val times = mapOf(
         TimeOfDay.NIGHT to listOf("ليل", "ليلي", "ليليه", "مساء", "قمر", "نجوم", "night", "moon", "stars", "evening"),
         TimeOfDay.SUNSET to listOf("غروب", "شروق", "مغرب", "عصر", "sunset", "sunrise", "dusk", "dawn"),
@@ -118,7 +126,7 @@ object Composer {
     private val numbers = mapOf("اثنين" to 2, "اثنان" to 2, "ثنين" to 2, "زوج" to 2, "two" to 2, "ثلاث" to 3, "ثلاثه" to 3, "three" to 3, "اربع" to 4, "اربعه" to 4, "four" to 4, "خمس" to 5, "خمسه" to 5, "five" to 5, "كثير" to 4, "مجموعه" to 3, "many" to 4)
 
     /** هل يعرف المؤلف شيئاً في الطلب؟ (شخصية، شيء، أو خلفية) */
-    fun understands(text: String): Boolean = parse(text).let { it.items.isNotEmpty() || it.backdrop != Backdrop.MEADOW || mentionsBackdrop(text) }
+    fun understands(text: String): Boolean = parse(text).let { it.items.isNotEmpty() || it.backdrop != Backdrop.MEADOW || mentionsBackdrop(text) || words(text).any { w -> generics.values.any { w in it } } }
 
     private fun mentionsBackdrop(text: String): Boolean = words(text).any { w -> backdrops.values.any { l -> l.contains(w) } }
 
@@ -157,10 +165,21 @@ object Composer {
                 if (lk != null) items[lk] = items[lk]!!.copy(hair = colour) else pendingHair = colour
                 continue
             }
-            val kind = match(characters, raw) ?: match(props, raw)
+            // كلمة عامة: «حيوان» أو «شخصية»: أدومي يختار نوعاً مناسباً بنفسه (ثابت لنفس الطلب)
+            val generic = variants.firstNotNullOfOrNull { v -> generics.entries.firstOrNull { v in it.value }?.key }
+            val direct = match(characters, raw) ?: match(props, raw)
+            val kind = direct ?: generic?.let { g ->
+                val pool = when (g) {
+                    "animal" -> listOf("cat", "dog", "rabbit", "bear", "fox", "duck", "panda", "penguin", "lion", "sheep")
+                    "person" -> listOf("girl", "boy")
+                    else -> emptyList()
+                }.filter { it !in items }
+                pool.getOrNull(Math.floorMod(seed, pool.size.coerceAtLeast(1)))
+            }
+            if (generic == "scenery" && backdrop == null) backdrop = Backdrop.MOUNTAINS
             if (kind != null) {
                 // «قطتين» = اثنتان
-                val dual = (raw.endsWith("ين") || raw.endsWith("ان")) && kind !in setOf("boy", "snowman") && pendingCount == 1 && raw.length > 4
+                val dual = direct != null && (raw.endsWith("ين") || raw.endsWith("ان")) && kind !in setOf("boy", "snowman") && pendingCount == 1 && raw.length > 4
                 val count = if (dual) 2 else pendingCount
                 val prev = items[kind]
                 items[kind] = ItemSpec(kind, max(count, prev?.count ?: 1), pendingColour ?: prev?.colour, big || prev?.big == true, small || prev?.small == true, hair = pendingHair ?: prev?.hair)

@@ -145,6 +145,23 @@ class ArtLibraryTest {
     }
 
     @Test
+    fun the_requests_from_the_error_report_are_understood() {
+        // تنوين النصب، والكلمات العامة التي فشلت من قبل مع المزود
+        assertEquals(listOf("dog"), Composer.parse("ارسم كلبا كرتونيا مرحا").items.map { it.kind })
+        assertEquals(listOf("car"), Composer.parse("سياره كرتونيه لطيفه").items.map { it.kind })
+        val animal = Composer.parse("ارسم حيوان", seed = 3)
+        assertEquals(1, animal.items.size)
+        assertTrue(Composer.understands("ارسم حيوان"))
+        assertTrue(Composer.understands("ارسم منظر طبيعي"))
+        assertEquals(Backdrop.MOUNTAINS, Composer.parse("ارسم منظر طبيعي").backdrop)
+        assertEquals(Backdrop.CASTLE, Composer.parse("قلعه فوق جبل").backdrop)
+        assertTrue(Composer.parse("ارسم شخصيه سعيده").items.single().kind in setOf("girl", "boy"))
+        // «باندا» و«صحرا» لا تفسدهما إزالة الألف
+        assertEquals(listOf("panda"), Composer.parse("باندا").items.map { it.kind })
+        assertEquals(Backdrop.DESERT, Composer.parse("صحرا").backdrop)
+    }
+
+    @Test
     fun rivers_and_weather_are_understood_and_drawn() {
         val r = Composer.parse("ارسم نهر وشلال بالغابة")
         assertEquals(Backdrop.RIVER, r.backdrop)
