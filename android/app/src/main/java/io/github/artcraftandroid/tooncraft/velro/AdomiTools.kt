@@ -50,7 +50,7 @@ object AdomiTools {
                 ErrorCenter.op("أمر أدومي ${c.raw.take(60)} → ${if (r.ok) "نجح" else "فشل: ${r.note}"}")
                 out.add(r)
             }
-            if (out.any { it.ok }) save()
+            if (out.any { it.ok && !ToolCommands.isDevice(it.call.name) }) save()
             out
         }
     }
@@ -66,6 +66,10 @@ object AdomiTools {
         val s = vm.session
         fun ok(note: String) = ToolResult(c, true, note)
         fun no(note: String) = ToolResult(c, false, note)
+        if (ToolCommands.isDevice(c.name)) {
+            val r = io.github.artcraftandroid.tooncraft.velro.device.DeviceTools.run(vm.getApplication(), c)
+            return ToolResult(c, r.ok, r.note)
+        }
         val needsCanvas = c.name !in setOf("save")
         if (needsCanvas) cmd.ensureCanvas("أدومي") {}
         val a = c.args

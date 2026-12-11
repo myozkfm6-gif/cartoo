@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">استوديو ڤيلرو</string>
+    <string name="adomi_accessibility_description">أدومي يستعمل هذه الخدمة فقط عندما تطلب منه ذلك في المحادثة: قراءة نصوص الشاشة الحالية، والضغط على زر بنصه، والكتابة في الحقل الظاهر، والتمرير والرجوع. لا يقرأ حقول كلمات المرور ولا يحفظ ما يقرأ.</string>
 </resources>

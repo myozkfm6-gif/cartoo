@@ -43,7 +43,31 @@ object ToolCommands {
         ToolSpec("onion", "on|off", "قشرة البصل"),
         ToolSpec("fit", "", "ملاءمة اللوحة للشاشة"),
         ToolSpec("save", "", "حفظ المشروع"),
+        // ── الهاتف (من موزاييك) ──
+        ToolSpec("phone.call", "<number or contact name>", "اتصال هاتفي", sensitive = true),
+        ToolSpec("sms", "<number or contact name> | <message>", "رسالة نصية", sensitive = true),
+        ToolSpec("email", "<address> | <subject> | <body>", "بريد إلكتروني", sensitive = true),
+        ToolSpec("contact.search", "<name>", "بحث في جهات الاتصال"),
+        ToolSpec("alarm", "<HH:MM> [label]", "ضبط منبّه"),
+        ToolSpec("timer", "<seconds> [label]", "ضبط مؤقّت"),
+        ToolSpec("volume", "<0..100>", "مستوى صوت الوسائط"),
+        ToolSpec("brightness", "<0..100>", "سطوع الشاشة"),
+        ToolSpec("app.open", "<app name>", "فتح تطبيق"),
+        ToolSpec("url.open", "<https://...>", "فتح رابط"),
+        ToolSpec("screen.read", "", "قراءة الشاشة الحالية (خدمة الوصول)"),
+        ToolSpec("screen.click", "<visible text>", "الضغط على عنصر بنصه", sensitive = true),
+        ToolSpec("screen.type", "<text>", "كتابة نص في الحقل الظاهر", sensitive = true),
+        ToolSpec("screen.scroll", "up|down", "تمرير الشاشة"),
+        ToolSpec("screen.back", "", "زر الرجوع"),
+        ToolSpec("screen.home", "", "الشاشة الرئيسية"),
+        ToolSpec("speak", "<text>", "نطق نص بصوت"),
     )
+
+    /** أوامر الهاتف لا تحتاج لوحة رسم. */
+    fun isDevice(name: String) = name.substringBefore('.') in setOf("phone", "sms", "email", "contact", "alarm", "timer", "volume", "brightness", "app", "url", "screen", "speak")
+
+    /** المعاملات النصية الحرة مفصولة بـ « | ». */
+    fun fields(c: ToolCall): List<String> = c.args.joinToString(" ").split('|').map { it.trim() }
     private val byName = tools.associateBy { it.name }
 
     fun spec(name: String) = byName[name]
@@ -96,6 +120,15 @@ object ToolCommands {
             "undo", "redo" -> int(0).let { if (c.args.isNotEmpty() && (it == null || it !in 1..20)) "العدد بين 1 و20" else null }
             "frame" -> int(0).let { if (it == null || it < 1) "رقم إطار غير صالح" else null }
             "fps" -> int(0).let { if (it == null || it !in 1..60) "السرعة بين 1 و60" else null }
+            "phone.call", "contact.search", "app.open", "screen.click", "screen.type", "speak" -> if (c.args.isEmpty()) "المعامل مطلوب" else null
+            "sms" -> fields(c).let { if (it.size < 2 || it[0].isBlank() || it[1].isBlank()) "اكتب الرقم ثم | ثم الرسالة" else null }
+            "email" -> fields(c).let { if (it.isEmpty() || !it[0].contains('@')) "عنوان بريد غير صالح" else null }
+            "alarm" -> Regex("^(\\d{1,2})[:.](\\d{2})$").find(c.args.getOrNull(0) ?: "").let { m ->
+                if (m == null || m.groupValues[1].toInt() > 23 || m.groupValues[2].toInt() > 59) "الوقت بصيغة HH:MM" else null }
+            "timer" -> int(0).let { if (it == null || it !in 1..86_400) "الثواني بين 1 و86400" else null }
+            "volume", "brightness" -> int(0).let { if (it == null || it !in 0..100) "المستوى بين 0 و100" else null }
+            "url.open" -> c.args.getOrNull(0).let { if (it == null || !Regex("^https?://[^\\s]+\\.[^\\s]+").containsMatchIn(it)) "رابط غير صالح (يبدأ بـ https://)" else null }
+            "screen.scroll" -> if (c.args.getOrNull(0)?.lowercase() !in setOf("up", "down")) "up أو down" else null
             "onion" -> if (c.args.getOrNull(0)?.lowercase() !in setOf("on", "off")) "on أو off" else null
             else -> null
         }

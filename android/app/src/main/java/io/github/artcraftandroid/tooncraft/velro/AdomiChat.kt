@@ -98,6 +98,7 @@ fun AdomiHost(modifier: Modifier = Modifier) {
                 "model" -> ModelSettingsPanel { screen = "chat" }
                 "tasks" -> TasksPanel { screen = "chat" }
                 "errors" -> ErrorCenterPanel { screen = "chat" }
+                "permissions" -> io.github.artcraftandroid.tooncraft.velro.device.PermissionsPanel { screen = "chat" }
                 else -> ChatPanel { screen = it }
             }
         }
@@ -151,7 +152,7 @@ private fun ChatPanel(go: (String) -> Unit) {
             Box {
                 TextButton(onClick = { menu = true }) { GlyphIcon(MaterialTheme.colorScheme.onSurface, 22, Glyphs::dots) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    listOf("history" to "سجل المحادثات", "memory" to "الذاكرة", "persona" to "الشخصية", "model" to "إعدادات النموذج و API", "tasks" to "المهام", "errors" to "مركز الأخطاء والتقارير").forEach { (k, v) ->
+                    listOf("history" to "سجل المحادثات", "memory" to "الذاكرة", "persona" to "الشخصية", "model" to "إعدادات النموذج و API", "tasks" to "المهام", "permissions" to "صلاحيات أدومي", "errors" to "مركز الأخطاء والتقارير").forEach { (k, v) ->
                         DropdownMenuItem(text = { Text(v) }, onClick = { menu = false; go(k) })
                     }
                 }

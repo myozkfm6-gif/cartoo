@@ -36,11 +36,23 @@ CMD fly away
         assertNull(bad("CMD colour احمر"))
         assertNull(bad("CMD line 100,100 900,900 thin"))
         assertNull(bad("CMD stroke thin 10,10 50,60 90,10"))
+        assertNull(bad("CMD sms 07701234567 | وصلت البيت"))
+        assertNotNull(bad("CMD sms 07701234567"))
+        assertNull(bad("CMD alarm 07:30 صلاة"))
+        assertNotNull(bad("CMD alarm 25:00"))
+        assertNotNull(bad("CMD url.open javascript:alert(1)"))
+        assertNull(bad("CMD url.open https://example.com/a"))
+        assertNotNull(bad("CMD volume 150"))
+    }
+
+    @Test fun phone_commands_need_no_canvas() {
+        listOf("phone.call", "sms", "email", "alarm", "timer", "volume", "app.open", "screen.read", "speak").forEach { assertTrue(it, ToolCommands.isDevice(it)) }
+        listOf("layer.add", "circle", "undo", "frame").forEach { assertTrue(it, !ToolCommands.isDevice(it)) }
     }
 
     @Test fun destructive_commands_are_marked_sensitive() {
         val sens = ToolCommands.tools.filter { it.sensitive }.map { it.name }.toSet()
-        assertEquals(setOf("layer.clear", "layer.delete", "drawing.delete"), sens)
+        assertEquals(setOf("layer.clear", "layer.delete", "drawing.delete", "phone.call", "sms", "email", "screen.click", "screen.type"), sens)
         assertTrue(ToolCommands.prompt().contains("CMD layer.delete"))
     }
 }
