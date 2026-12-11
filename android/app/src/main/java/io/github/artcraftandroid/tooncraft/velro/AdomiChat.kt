@@ -39,6 +39,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -209,8 +211,8 @@ private fun ChatPanel(go: (String) -> Unit) {
                     android.widget.Toast.makeText(ctx, "لا توجد خدمة تعرّف على الكلام في هذا الجهاز", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
-            if (busy) RoundButton(MaterialTheme.colorScheme.error, Color.White, Glyphs::stop) { AdomiEngine.cancel() }
-            else RoundButton(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Glyphs::send) { trySend() }
+            if (busy) RoundButton(MaterialTheme.colorScheme.error, Color.White, Glyphs::stop, "إيقاف") { AdomiEngine.cancel() }
+            else RoundButton(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Glyphs::send, "إرسال") { trySend() }
         }
     }
 
@@ -229,8 +231,10 @@ private fun ChatPanel(go: (String) -> Unit) {
 }
 
 @Composable
-private fun RoundButton(bg: Color, fg: Color, glyph: (androidx.compose.ui.graphics.drawscope.DrawScope, Color, Float) -> Unit, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(bg).clickable(onClick = onClick), contentAlignment = Alignment.Center) { GlyphIcon(fg, 22, glyph) }
+private fun RoundButton(bg: Color, fg: Color, glyph: (androidx.compose.ui.graphics.drawscope.DrawScope, Color, Float) -> Unit, label: String? = null, onClick: () -> Unit) {
+    // الوصف يقرؤه قارئ الشاشة (وأداة اختبار المحاكي)
+    Box(Modifier.size(48.dp).clip(CircleShape).background(bg).clickable(onClick = onClick)
+        .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier), contentAlignment = Alignment.Center) { GlyphIcon(fg, 22, glyph) }
 }
 
 @Composable

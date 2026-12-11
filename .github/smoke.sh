@@ -21,9 +21,56 @@ for i in 1 2 3 4 5; do
   alive || { echo "the app closed after tapping section $i"; adb logcat -d > smoke/logcat.txt; exit 1; }
   shot "0$((i + 1))-section-$i"
 done
+# Adomi draws without any AI provider: open its section, type a request, send it, and wait for the
+# engine to report the finished drawing (strokes and fills really laid on the canvas).
+find_node() { # $1: attribute=value regex; prints the centre "x y" of the lowest matching node
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb shell cat /sdcard/ui.xml > smoke/ui.xml
+  python3 - "$1" <<'PY'
+import re, sys
+xml = open("smoke/ui.xml", encoding="utf-8").read()
+best = None
+for node in re.findall(r"<node [^>]*>", xml):
+    if not re.search(sys.argv[1], node):
+        continue
+    m = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not m:
+        continue
+    x0, y0, x1, y1 = map(int, m.groups())
+    c = ((x0 + x1) // 2, (y0 + y1) // 2)
+    if best is None or c[1] > best[1]:
+        best = c
+print("" if best is None else f"{best[0]} {best[1]}")
+PY
+}
+adb logcat -d > smoke/logcat-sections.txt
+adb logcat -c
+nav=$(find_node 'text="أدومي"')
+if [ -z "$nav" ]; then echo "could not find the Adomi section"; shot 10-no-adomi; exit 1; fi
+adb shell input tap $nav; sleep 4
+field=$(find_node 'class="android.widget.EditText"')
+if [ -z "$field" ]; then echo "could not find Adomi's text field"; shot 11-no-field; exit 1; fi
+adb shell input tap $field; sleep 1
+adb shell input text "draw%sa%scat%sand%sa%shouse%sin%sa%sgarden%sat%ssunset"; sleep 1
+send=$(find_node 'content-desc="إرسال"')
+if [ -z "$send" ]; then echo "could not find the send button"; shot 12-no-send; exit 1; fi
+adb shell input tap $send
+done_line=""
+for i in $(seq 1 60); do
+  sleep 5
+  alive || { echo "the app closed while Adomi was drawing"; adb logcat -d > smoke/logcat.txt; exit 1; }
+  done_line=$(adb logcat -d -s VELRO:I VELRO:W | grep -E "art (done|failed)" | tail -1)
+  [ -n "$done_line" ] && break
+done
+shot 13-adomi-drawing
+echo "Adomi offline drawing: ${done_line:-no result after 5 minutes}"
+echo "$done_line" | grep -q "art done" || { adb logcat -d > smoke/logcat.txt; exit 1; }
+echo "$done_line" | grep -qE "strokes=[1-9][0-9]* " || { echo "no strokes were laid"; exit 1; }
+echo "$done_line" | grep -qE "fills=[1-9]" || { echo "no fills were laid"; exit 1; }
+
 adb logcat -d > smoke/logcat.txt
-if grep -qE "Process: $pkg|>>> $pkg <<<|ANR in $pkg" smoke/logcat.txt; then
-  grep -B 5 -A 25 -E "Process: $pkg|>>> $pkg <<<|ANR in $pkg" smoke/logcat.txt | head -80
+if cat smoke/logcat-sections.txt smoke/logcat.txt | grep -qE "Process: $pkg|>>> $pkg <<<|ANR in $pkg"; then
+  cat smoke/logcat-sections.txt smoke/logcat.txt | grep -B 5 -A 25 -E "Process: $pkg|>>> $pkg <<<|ANR in $pkg" | head -80
   exit 1
 fi
-echo "VELRO opened and every bottom-bar position was tapped without a crash"
+echo "VELRO opened, every bottom-bar position was tapped, and Adomi drew offline without a crash"

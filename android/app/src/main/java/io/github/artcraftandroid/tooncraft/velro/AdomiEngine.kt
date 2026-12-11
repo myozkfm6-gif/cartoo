@@ -298,6 +298,7 @@ object AdomiEngine {
             } catch (e: Throwable) {
                 val msg = if (e is AiException || e is StudioException || e is io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure) e.message ?: "فشل الرسم" else "تعذر إكمال الرسم: ${e.message ?: e.javaClass.simpleName}"
                 ErrorCenter.record("الرسم", "فشل تنفيذ الرسم", Severity.ERROR, msg, e)
+                android.util.Log.w("VELRO", "art failed: ${e.javaClass.simpleName}: " + Redact.clean(msg).take(300))
                 withContext(Dispatchers.Main) { setText(cid, stateId, msg, error = true) }
                 throw e
             } finally {

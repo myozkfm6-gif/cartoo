@@ -191,6 +191,8 @@ object DrawingBridge {
             save()
             st = state()
             ErrorCenter.op("انتهى الرسم الذاتي: $drawn خطاً، $filled تلويناً، خطوات التراجع ${st.undoSteps}")
+            // سطر واحد في سجل النظام (بلا أي بيانات شخصية) يقرؤه اختبار المحاكي
+            android.util.Log.i("VELRO", "art done: strokes=$drawn refused=$refused fills=$filled missed=$missed layers=${st.layers.size}")
             report(1f, "انتهى")
             DrawReport(name, comp.groups.size, emptyList(), drawn, refused, filled, missed + comp.skippedFills)
         }
