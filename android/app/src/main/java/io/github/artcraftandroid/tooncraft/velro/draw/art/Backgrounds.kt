@@ -8,7 +8,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** نوع الخلفية. */
-enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM, RIVER, UNDERWATER }
+enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM, RIVER, UNDERWATER, LAKE }
 
 /** الطقس: صافٍ، أو مطر، أو ثلج يتساقط (يُرسم فوق كل شيء). */
 enum class Weather { CLEAR, RAIN, SNOWFALL }
@@ -69,6 +69,7 @@ object Backgrounds {
             Backdrop.SEA -> h * 0.52f
             Backdrop.CITY -> h * 0.62f
             Backdrop.MOUNTAINS, Backdrop.CASTLE, Backdrop.SNOW, Backdrop.RIVER -> h * 0.6f
+            Backdrop.LAKE -> h * 0.5f
             else -> h * 0.56f
         }
         p.named("السماء") { sky(p, pal, w, hz - 40f) }
@@ -92,7 +93,7 @@ object Backgrounds {
                 ground = p.named("الكثبان") { dunes(p, pal, w, h, hz) }
             }
             else -> {
-                val tall = kind == Backdrop.MOUNTAINS || kind == Backdrop.CASTLE || kind == Backdrop.SNOW
+                val tall = kind == Backdrop.MOUNTAINS || kind == Backdrop.CASTLE || kind == Backdrop.SNOW || kind == Backdrop.LAKE
                 p.named("الجبال البعيدة") {
                     val r = ridge(p, w, hz, if (tall) 210f else 120f, 7, 0.55f)
                     strip(p, r, pal.farMountain, pal.farMountainLine, h)
@@ -119,15 +120,27 @@ object Backgrounds {
                     p.line(listOf(Pt(pk.x + 46f, pk.y + 30f), Pt(pk.x + 30f, pk.y + 54f)), colour = pal.midMountainLine, wobble = 0.2f, structural = false)
                     onPeak(p, pk, pal)
                 }
-                if (kind == Backdrop.FOREST || kind == Backdrop.VILLAGE || kind == Backdrop.MEADOW || kind == Backdrop.RIVER) p.named("الغابة البعيدة") {
+                if (kind == Backdrop.FOREST || kind == Backdrop.VILLAGE || kind == Backdrop.MEADOW || kind == Backdrop.RIVER || kind == Backdrop.LAKE) p.named("الغابة البعيدة") {
                     treeLine(p, pal, w, h, hz + 18f, if (kind == Backdrop.FOREST) 34f else 22f)
                 }
-                p.named("التلال") {
+                if (kind == Backdrop.LAKE) p.named("البحيرة") {
+                    // سطح بحيرة هادئ يعكس ألوان الجبال: شريط ماء، وخطوط انعكاس أفقية قصيرة
+                    val shore = List(17) { i -> val x = -25f + (w + 50f) * i / 16; Pt(x, hz + 26f + 3f * sin(x / 90f)) }
+                    strip(p, shore, pal.water, pal.waterLine, h)
+                    repeat(18) {
+                        val y = hz + 40f + p.rnd.nextFloat() * 70f
+                        val x = p.rnd.nextFloat() * w
+                        val len = 30f + 60f * p.rnd.nextFloat()
+                        val col = if (it % 3 == 0) pal.waterLight else Palettes.mix(pal.farMountain, pal.water, 0.5f)
+                        p.line(listOf(Pt(x, y), Pt(x + len, y)), colour = col, wobble = 0f, smooth = false, structural = false)
+                    }
+                }
+                if (kind != Backdrop.LAKE) p.named("التلال") {
                     val r = rolling(w, hz + 40f, 18f, p.rnd.nextFloat() * 6f)
                     if (kind == Backdrop.SNOW) strip(p, r, 0xE4ECF6, 0xB4C4DA, h) else strip(p, r, pal.hillFar, pal.hillLine, h)
                 }
                 val snow = kind == Backdrop.SNOW
-                val gY = hz + 85f
+                val gY = if (kind == Backdrop.LAKE) hz + 140f else hz + 85f
                 val groundRidge = rolling(w, gY, 14f, p.rnd.nextFloat() * 6f)
                 // الشلال ينزل من أعلى قمة وسطى قرب منتصف اللوحة
                 val riverX = midRidge.filter { it.x in (w * 0.3f)..(w * 0.62f) }.minByOrNull { it.y }?.x ?: (w * 0.45f)

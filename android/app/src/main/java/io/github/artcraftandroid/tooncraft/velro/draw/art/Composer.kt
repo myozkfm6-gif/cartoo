@@ -84,7 +84,8 @@ object Composer {
     private val backdrops = mapOf(
         Backdrop.RIVER to listOf("نهر", "انهار", "شلال", "شلالات", "جدول", "ساقيه", "river", "waterfall", "stream", "creek"),
         Backdrop.UNDERWATER to listOf("تحت الماء", "تحت_الماء", "قاع", "قاع البحر", "مرجان", "شعاب", "underwater", "seabed", "coral", "reef"),
-        Backdrop.SEA to listOf("بحر", "شاطئ", "شاطي", "بحيره", "محيط", "sea", "beach", "ocean", "lake"),
+        Backdrop.LAKE to listOf("بحيره", "بحيرات", "lake", "pond", "بركه"),
+        Backdrop.SEA to listOf("بحر", "شاطئ", "شاطي", "محيط", "sea", "beach", "ocean"),
         Backdrop.CITY to listOf("مدينه", "مدن", "شارع", "عماره", "عمارات", "city", "street", "town"),
         Backdrop.FOREST to listOf("غابه", "غابات", "forest", "woods", "jungle"),
         Backdrop.MOUNTAINS to listOf("جبل", "جبال", "mountain", "mountains"),
@@ -222,7 +223,7 @@ object Composer {
     /** تعليمات للنموذج لكتابة وصف المشهد. */
     fun specPrompt(): String = """You choose the composition of a 2D anime-style picture. A drawing engine draws everything; you only pick from its library.
 Reply ONLY with lines, no other text:
-SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room|river|underwater> <day|sunset|night>
+SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room|river|underwater|lake> <day|sunset|night>
 WEATHER <clear|rain|snow>   (optional)
 ITEM <kind> [count 1-6] [colour #RRGGBB] [big|small] [happy|sad|surprised|angry|calm]
 Kinds: ${(characters.keys + props.keys).joinToString(" ")}
@@ -302,7 +303,8 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         for ((i, s) in mids.withIndex()) {
             val tx = w * slots[i % slots.size] + (p.rnd.nextFloat() - 0.5f) * 30f
             val depth = when (s.kind) { "house", "castle", "pine", "tree" -> 0.08f + 0.18f * p.rnd.nextFloat(); "boat" -> 0f; else -> 0.35f + 0.45f * p.rnd.nextFloat() }
-            val base = if (s.kind == "boat" && st.kind == Backdrop.SEA) st.horizon + 50f + 30f * p.rnd.nextFloat() else if (st.floating) st.h * (0.35f + 0.4f * p.rnd.nextFloat()) else st.baseAt(tx, depth)
+            val base = if (s.kind == "boat" && st.kind == Backdrop.SEA) st.horizon + 50f + 30f * p.rnd.nextFloat()
+                else if (s.kind == "boat" && st.kind == Backdrop.LAKE) st.horizon + 70f + 30f * p.rnd.nextFloat() else if (st.floating) st.h * (0.35f + 0.4f * p.rnd.nextFloat()) else st.baseAt(tx, depth)
             var sc = st.scaleAt(base) * when (s.kind) { "house" -> 0.95f; "tree", "pine" -> 1.05f; "car" -> 0.75f; "flower" -> 1.6f; "boat" -> 0.7f; "rock" -> 0.8f; "fence" -> 0.9f; "heart", "apple" -> 0.9f; "pyramid" -> 1f; "cactus" -> 0.9f; "bush" -> 0.9f; else -> 1f }
             if (s.big) sc *= 1.35f
             if (s.small) sc *= 0.7f
@@ -376,7 +378,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
-        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة", Backdrop.RIVER to "نهر وشلال", Backdrop.UNDERWATER to "تحت الماء",
+        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة", Backdrop.RIVER to "نهر وشلال", Backdrop.UNDERWATER to "تحت الماء", Backdrop.LAKE to "بحيرة بين الجبال",
     )
     val timeArabic = mapOf(TimeOfDay.DAY to "نهار", TimeOfDay.SUNSET to "غروب", TimeOfDay.NIGHT to "ليل")
 

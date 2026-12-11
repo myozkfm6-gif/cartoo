@@ -65,6 +65,8 @@ class ArtLibraryTest {
         "snowman_kids" to "رجل الثلج وولد وبنت",
         "mushroom_forest_rain" to "بنت ومظلة وفطر في الغابة",
         "underwater_fish" to "ثلاث سمكات تحت البحر",
+        "lake_sunset_boat" to "بحيرة بين الجبال وقت الغروب وقارب",
+        "lake_night_deer" to "بحيرة بالليل وأرنب",
     )
 
     @Test fun every_scene_is_composed_with_closed_coloured_regions() {
