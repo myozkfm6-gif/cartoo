@@ -70,6 +70,8 @@ class ArtLibraryTest {
         "penguins_snow" to "بطريقين بالثلج",
         "frog_lake_panda" to "ضفدع وباندا عند البحيرة",
         "kite_butterflies" to "بنت تطير طائرة ورقية وثلاث فراشات في الحديقة",
+        "birthday_room" to "كيكة عيد ميلاد وقطة وكرة بالغرفة",
+        "kids_ball_park" to "ولد وبنت يلعبون طوبة بالحديقة",
         "airplane_city" to "طيارة بيضاء فوق المدينة وقت الغروب",
         "generic_animal" to "ارسم حيوان لطيف بالغابة",
         "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",

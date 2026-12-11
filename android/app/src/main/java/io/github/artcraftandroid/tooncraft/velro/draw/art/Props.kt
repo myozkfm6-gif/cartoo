@@ -311,4 +311,34 @@ object Props {
             ellipse(98f, 0f, 5f, 26f, fill = 0x4A3A30, wobble = 0f, n = 12)
         }
     }
+    /** كرة ملونة بخطوط منحنية (كرة لعب للأطفال). */
+    fun ball(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0xE0453A) = p.at(x, y, s) {
+        named("كرة") {
+            ellipse(0f, -30f, 30f, 30f, fill = null, wobble = 0f, n = 36)
+            line(Pen.quad(Pt(-30f, -30f), Pt(0f, -50f), Pt(30f, -30f), 12), wobble = 0f, smooth = false)
+            line(Pen.quad(Pt(-30f, -30f), Pt(0f, -10f), Pt(30f, -30f), 12), wobble = 0f, smooth = false)
+            seed(colour, 2400f, Pt(0f, -52f)); seed(0xFAF6EC, 2400f, Pt(0f, -30f)); seed(0x4F8FE0, 2400f, Pt(0f, -8f))
+            ellipse(-12f, -46f, 5f, 3f, fill = 0xFFFFFF, colour = 0xFFFFFF, rot = -0.5f, wobble = 0f, n = 8)
+        }
+    }
+
+    /** كعكة عيد ميلاد بطبقتين وكريمة سائلة وشموع مشتعلة. */
+    fun cake(p: Pen, x: Float, y: Float, s: Float, colour: Int = 0xF29BB5) = p.at(x, y, s) {
+        named("كعكة") {
+            shape(rect(-56f, 0f, 56f, -44f), fill = 0xE8C58A, smooth = false, wobble = 0f)
+            shape(rect(-40f, -44f, 40f, -80f), fill = 0xE8C58A, smooth = false, wobble = 0f)
+            // الكريمة تسيل على حافة كل طبقة
+            for ((w0, top) in listOf(Pair(56f, -44f), Pair(40f, -80f))) {
+                val drip = ArrayList<Pt>(); drip.add(Pt(-w0, top))
+                val n = 6
+                for (k in 0 until n) { val a = -w0 + 2 * w0 * k / n; val b = -w0 + 2 * w0 * (k + 1) / n; drip.addAll(Pen.quad(Pt(a, top + 10f), Pt((a + b) / 2f, top + 24f), Pt(b, top + 10f), 6)) }
+                drip.add(Pt(w0, top))
+                shape(drip, fill = colour, smooth = false, wobble = 0f)
+            }
+            for (cx in listOf(-22f, 0f, 22f)) {
+                shape(rect(cx - 4f, -80f, cx + 4f, -108f), fill = 0x8FB8F0, smooth = false, wobble = 0f)
+                shape(listOf(Pt(cx, -126f), Pt(cx + 6f, -114f), Pt(cx, -108f), Pt(cx - 6f, -114f)), fill = 0xF7A541, smooth = true, wobble = 0f)
+            }
+        }
+    }
 }

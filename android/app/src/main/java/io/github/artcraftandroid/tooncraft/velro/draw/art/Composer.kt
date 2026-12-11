@@ -88,6 +88,8 @@ object Composer {
         "umbrella" to listOf("مظله", "شمسيه", "umbrella"),
         "butterfly" to listOf("فراشه", "فراشات", "فراشتين", "butterfly", "butterflies"),
         "kite" to listOf("kite", "طائرهورقيه"),
+        "ball" to listOf("كره", "كرات", "طوبه", "ball", "football"),
+        "cake" to listOf("كيكه", "كعكه", "كيك", "تورته", "cake", "birthday"),
         "airplane" to listOf("airplane", "plane", "aeroplane", "jet"),
         "cloud" to listOf("غيمه", "غيوم", "سحاب", "سحابه", "cloud", "clouds"),
     )
@@ -350,7 +352,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             val depth = when (s.kind) { "house", "castle", "pine", "tree" -> 0.08f + 0.18f * p.rnd.nextFloat(); "boat" -> 0f; else -> 0.35f + 0.45f * p.rnd.nextFloat() }
             val base = if (s.kind == "boat" && st.kind == Backdrop.SEA) st.horizon + 50f + 30f * p.rnd.nextFloat()
                 else if (s.kind == "boat" && st.kind == Backdrop.LAKE) st.horizon + 70f + 30f * p.rnd.nextFloat() else if (st.floating) st.h * (0.35f + 0.4f * p.rnd.nextFloat()) else st.baseAt(tx, depth)
-            var sc = st.scaleAt(base) * when (s.kind) { "house" -> 0.95f; "tree", "pine" -> 1.05f; "car" -> 0.75f; "flower" -> 1.6f; "boat" -> 0.7f; "rock" -> 0.8f; "fence" -> 0.9f; "heart", "apple" -> 0.9f; "pyramid" -> 1f; "cactus" -> 0.9f; "bush" -> 0.9f; else -> 1f }
+            var sc = st.scaleAt(base) * when (s.kind) { "house" -> 0.95f; "tree", "pine" -> 1.05f; "car" -> 0.75f; "flower" -> 1.6f; "boat" -> 0.7f; "rock" -> 0.8f; "fence" -> 0.9f; "heart", "apple" -> 0.9f; "ball" -> 0.8f; "cake" -> 0.9f; "pyramid" -> 1f; "cactus" -> 0.9f; "bush" -> 0.9f; else -> 1f }
             if (s.big) sc *= 1.35f
             if (s.small) sc *= 0.7f
             placed.add(Placed(s, tx, base, sc, i % 2 == 1, 70f * sc))
@@ -402,6 +404,8 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             "boat" -> Props.boat(p, x, y, sc, s.colour ?: 0xD9534A)
             "heart" -> Props.heart(p, x, y, sc, s.colour ?: 0xE84D6B)
             "apple" -> Props.apple(p, x, y, sc, s.colour ?: 0xE0453A)
+            "ball" -> Props.ball(p, x, y, sc, s.colour ?: 0xE0453A)
+            "cake" -> Props.cake(p, x, y, sc, s.colour ?: 0xF29BB5)
             "rock" -> Props.rock(p, x, y, sc)
             "snowman" -> Props.snowman(p, x, y, sc, s.colour ?: 0xE0453A)
             "mushroom" -> Props.mushroom(p, x, y, sc * 0.8f, s.colour ?: 0xE0453A)
@@ -419,7 +423,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         "cat" to "قطة", "dog" to "كلب", "rabbit" to "أرنب", "bear" to "دب", "bird" to "طائر", "fish" to "سمكة", "boy" to "ولد", "girl" to "بنت", "adomi" to "أدومي",
         "house" to "بيت", "tree" to "شجرة", "pine" to "صنوبرة", "flower" to "زهرة", "car" to "سيارة", "castle" to "قلعة", "boat" to "قارب", "balloon" to "منطاد",
         "heart" to "قلب", "apple" to "تفاحة", "rock" to "صخرة", "bush" to "شجيرة", "fence" to "سياج", "rainbow" to "قوس قزح", "cactus" to "صبار", "pyramid" to "هرم",
-        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "butterfly" to "فراشة", "kite" to "طائرة ورقية", "airplane" to "طائرة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف", "penguin" to "بطريق", "frog" to "ضفدع", "panda" to "باندا",
+        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "butterfly" to "فراشة", "kite" to "طائرة ورقية", "airplane" to "طائرة", "ball" to "كرة", "cake" to "كعكة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف", "penguin" to "بطريق", "frog" to "ضفدع", "panda" to "باندا",
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
