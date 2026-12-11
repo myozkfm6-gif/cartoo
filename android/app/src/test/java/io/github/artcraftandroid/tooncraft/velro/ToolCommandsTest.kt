@@ -55,4 +55,12 @@ CMD fly away
         assertEquals(setOf("layer.clear", "layer.delete", "drawing.delete", "phone.call", "sms", "email", "screen.click", "screen.type"), sens)
         assertTrue(ToolCommands.prompt().contains("CMD layer.delete"))
     }
+
+    @Test fun spring_physics_takes_a_known_preset() {
+        val ok = ToolCommands.parse("حاضر\nCMD spring hair").calls.single()
+        assertEquals(null, ToolCommands.validate(ok))
+        assertEquals(Triple(0.18f, 0.15f, 0.6f), ToolCommands.springPreset("hair"))
+        val bad = ToolCommands.parse("CMD spring jelly").calls.single()
+        assertTrue(ToolCommands.validate(bad) != null)
+    }
 }

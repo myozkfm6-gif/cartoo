@@ -43,6 +43,7 @@ object ToolCommands {
         ToolSpec("onion", "on|off", "قشرة البصل"),
         ToolSpec("fit", "", "ملاءمة اللوحة للشاشة"),
         ToolSpec("save", "", "حفظ المشروع"),
+        ToolSpec("spring", "hair|cloth|tail", "فيزياء الشعر والملابس على العظمة المحددة (مفاتيح دوران لكل إطار)"),
         // ── الهاتف (من موزاييك) ──
         ToolSpec("phone.call", "<number or contact name>", "اتصال هاتفي", sensitive = true),
         ToolSpec("sms", "<number or contact name> | <message>", "رسالة نصية", sensitive = true),
@@ -130,8 +131,17 @@ object ToolCommands {
             "url.open" -> c.args.getOrNull(0).let { if (it == null || !Regex("^https?://[^\\s]+\\.[^\\s]+").containsMatchIn(it)) "رابط غير صالح (يبدأ بـ https://)" else null }
             "screen.scroll" -> if (c.args.getOrNull(0)?.lowercase() !in setOf("up", "down")) "up أو down" else null
             "onion" -> if (c.args.getOrNull(0)?.lowercase() !in setOf("on", "off")) "on أو off" else null
+            "spring" -> if (springPreset(c.args.getOrNull(0)) == null) "hair أو cloth أو tail" else null
             else -> null
         }
+    }
+
+    /** (الصلابة، التخميد، الجاذبية) لكل نوع؛ نفس قيم لوحة الفيزياء. */
+    fun springPreset(t: String?): Triple<Float, Float, Float>? = when (t?.lowercase()) {
+        "hair", "شعر" -> Triple(0.18f, 0.15f, 0.6f)
+        "cloth", "قماش" -> Triple(0.3f, 0.3f, 1.2f)
+        "tail", "ذيل" -> Triple(0.12f, 0.08f, 0.2f)
+        else -> null
     }
 
     fun toolName(t: String?): String? = when (t?.lowercase()) {

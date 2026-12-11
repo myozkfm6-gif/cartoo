@@ -124,6 +124,17 @@ object AdomiTools {
             "onion" -> { main { s.setOnionSkin(a[0].lowercase() == "on"); vm.changed() }; ok("قشرة البصل ${if (a[0].lowercase() == "on") "مفعلة" else "معطلة"}") }
             "fit" -> { main { s.fit(); vm.changed() }; ok("ملاءمة اللوحة") }
             "save" -> { cmd.save(); ok("حفظت المشروع") }
+            "spring" -> {
+                val (st, dm, gr) = ToolCommands.springPreset(a[0])!!
+                val r = withContext(Dispatchers.Main) { s.agentSpringBones(st, dm, gr).also { vm.changed() } }
+                if (r.ok) ok("فيزياء ${a[0]}: ${r.bones} عظمة × ${r.frames} إطار (خطوة تراجع واحدة)")
+                else no(when (r.reason) {
+                    "no_rig" -> "لا يوجد مؤثر عظام محدد"
+                    "no_bone" -> "حدد العظمة الأولى في الخصلة بأداة العظام"
+                    "too_short" -> "الطبقة إطار واحد؛ تحتاج حركة على عدة إطارات"
+                    else -> "لم يتغير شيء"
+                })
+            }
             else -> no("أمر غير معروف")
         }
     }
