@@ -8,7 +8,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** نوع الخلفية. */
-enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN }
+enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM }
 
 /**
  * ما تعرفه بقية المكتبة عن الخلفية المرسومة: خط الأرض الأمامي (لتقف عليه الشخصيات والأشياء)، والأفق،
@@ -39,19 +39,21 @@ class Stage(
  */
 object Backgrounds {
 
-    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay): Stage {
+    /** [onPeak]: يُرسم على قمة الجبال الوسطى قبل التلال (القلعة)، فتحجب التلال قاعدته. */
+    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay, onPeak: ((Pen, Pt, Palette) -> Unit)? = null): Stage {
         val pal = Palettes.of(if (kind == Backdrop.SPACE) TimeOfDay.NIGHT else time)
         val w = p.width; val h = p.height
         return when (kind) {
             Backdrop.SPACE -> space(p, pal, w, h)
             Backdrop.PLAIN -> plain(p, pal, w, h, time)
-            else -> landscape(p, kind, pal, time, w, h)
+            Backdrop.ROOM -> room(p, pal, w, h, time)
+            else -> landscape(p, kind, pal, time, w, h, onPeak)
         }
     }
 
     // ─────────────── المشهد الطبيعي العام ───────────────
 
-    private fun landscape(p: Pen, kind: Backdrop, pal: Palette, time: TimeOfDay, w: Float, h: Float): Stage {
+    private fun landscape(p: Pen, kind: Backdrop, pal: Palette, time: TimeOfDay, w: Float, h: Float, onPeak: ((Pen, Pt, Palette) -> Unit)? = null): Stage {
         val hz = when (kind) {
             Backdrop.SEA -> h * 0.52f
             Backdrop.CITY -> h * 0.62f
@@ -87,14 +89,27 @@ object Backgrounds {
                     val r = ridge(p, w, hz + 10f, if (tall) 150f else 70f, 5, 0.45f)
                     strip(p, r, pal.midMountain, pal.midMountainLine, h)
                     if (kind == Backdrop.SNOW) snowCaps(p, r, pal.snow, pal.midMountainLine, hz - 60f)
-                    if (kind == Backdrop.CASTLE) peak = r.minByOrNull { if (it.x in 300f..700f) it.y else Float.MAX_VALUE }
+                    if (kind == Backdrop.CASTLE) {
+                        // قمة حقيقية (أعلى من جاريها) قرب الوسط، لا نقطة على منحدر عند حد المجال
+                        val tops = (1 until r.size - 1).map { r[it] }.filterIndexed { k, q -> r[k].y >= q.y && r[k + 2].y >= q.y && q.x in 220f..780f }
+                        peak = tops.minByOrNull { it.y + abs(it.x - w / 2f) * 0.15f } ?: Pt(w / 2f, interp(r)(w / 2f))
+                    }
+                }
+                val pk = peak
+                if (onPeak != null && pk != null) p.named("قلعة") {
+                    // قاعدة صخرية بلون الجبل تحت القلعة، تنزل خلف التلال فلا تُرى نهايتها
+                    val base = listOf(Pt(pk.x - 70f, pk.y + 2f), Pt(pk.x + 70f, pk.y + 2f), Pt(pk.x + 96f, pk.y + 50f), Pt(pk.x + 150f, pk.y + 230f), Pt(pk.x - 150f, pk.y + 230f), Pt(pk.x - 96f, pk.y + 50f))
+                    p.shape(base, fill = Palettes.shade(pal.midMountain, 0.95f), colour = pal.midMountainLine, wobble = 0.3f)
+                    p.line(listOf(Pt(pk.x - 40f, pk.y + 26f), Pt(pk.x - 18f, pk.y + 40f), Pt(pk.x - 30f, pk.y + 62f)), colour = pal.midMountainLine, wobble = 0.2f, structural = false)
+                    p.line(listOf(Pt(pk.x + 46f, pk.y + 30f), Pt(pk.x + 30f, pk.y + 54f)), colour = pal.midMountainLine, wobble = 0.2f, structural = false)
+                    onPeak(p, pk, pal)
                 }
                 if (kind == Backdrop.FOREST || kind == Backdrop.VILLAGE || kind == Backdrop.MEADOW) p.named("الغابة البعيدة") {
                     treeLine(p, pal, w, h, hz + 18f, if (kind == Backdrop.FOREST) 34f else 22f)
                 }
                 p.named("التلال") {
                     val r = rolling(w, hz + 40f, 18f, p.rnd.nextFloat() * 6f)
-                    strip(p, r, pal.hillFar, pal.hillLine, h)
+                    if (kind == Backdrop.SNOW) strip(p, r, 0xE4ECF6, 0xB4C4DA, h) else strip(p, r, pal.hillFar, pal.hillLine, h)
                 }
                 val snow = kind == Backdrop.SNOW
                 val gY = hz + 85f
@@ -175,12 +190,16 @@ object Backgrounds {
     private fun clouds(p: Pen, pal: Palette, w: Float, hz: Float, n: Int, sunX: Float) {
         // الغيوم لا تغطي الشمس أو القمر: نوزعها على المساحة الخالية فقط
         val slots = (0 until n).map { i -> (i + 0.5f) / n }.shuffled(p.rnd)
+        val placedClouds = ArrayList<Pair<Float, Float>>()
         for (t in slots) {
             val cw = 110f + p.rnd.nextFloat() * 120f
             var x = 40f + t * (w - 80f) + (p.rnd.nextFloat() - 0.5f) * 60f
             val keep = cw / 2f + 80f
             if (abs(x - sunX) < keep) x = if (sunX + keep + cw / 2f < w + 40f && x >= sunX) sunX + keep else sunX - keep
             if (x < -cw / 3f || x > w + cw / 3f) continue
+            // لا تتراكب غيمتان تراكباً كبيراً
+            if (placedClouds.any { (ox, ow) -> abs(ox - x) < (ow + cw) * 0.38f }) continue
+            placedClouds.add(x to cw)
             val y = 50f + p.rnd.nextFloat() * (hz * 0.42f)
             cloud(p, x, y, cw, cw * (0.42f + p.rnd.nextFloat() * 0.12f), pal.cloud, pal.cloudShade)
         }
@@ -463,5 +482,86 @@ object Backgrounds {
             p.fillAt(Palettes.mix(pal.ground, 0xFFFFFF, 0.35f), Pt(w / 2f, h - 15f), Pt(60f, h - 15f))
         }
         return Stage(w, h, pal, time, Backdrop.PLAIN, h * 0.72f, { h * 0.72f })
+    }
+
+    // ─────────────── غرفة من الداخل ───────────────
+
+    /**
+     * غرفة أنمي: جدار دافئ، أرضية خشبية بمنظور نقطة واحدة، نافذة تطل على السماء (حسب الوقت) بستارتين،
+     * رف كتب، سرير، وسجادة. الضوء من النافذة: الجدار أفتح قربها.
+     */
+    private fun room(p: Pen, pal: Palette, w: Float, h: Float, time: TimeOfDay): Stage {
+        val floor = h * 0.66f
+        val wallCol = when (time) { TimeOfDay.DAY -> 0xF3E6CF; TimeOfDay.SUNSET -> 0xEFCFB4; TimeOfDay.NIGHT -> 0x5E6488 }
+        val wallLine = Palettes.shade(wallCol, 0.78f)
+        val floorCol = when (time) { TimeOfDay.NIGHT -> 0x6A5248; else -> 0xC99A6B }
+        val floorLine = Palettes.shade(floorCol, 0.72f)
+        p.named("الجدار والأرضية") {
+            // خط الأرضية ولوح القاعدة
+            p.line(listOf(Pt(-25f, floor), Pt(w + 25f, floor)), colour = Pen.INK, wobble = 0.2f, smooth = false)
+            p.line(listOf(Pt(-25f, floor - 14f), Pt(w + 25f, floor - 14f)), colour = wallLine, wobble = 0.2f, smooth = false)
+            // ألواح الأرضية تتجه إلى نقطة تلاشٍ في وسط الجدار
+            val vx = w * 0.5f; val vy = h * 0.3f
+            for (k in -7..7) {
+                val bx = w * 0.5f + k * w * 0.16f
+                val t = (floor - vy) / (h + 20f - vy)
+                val top = Pt(vx + (bx - vx) * t, floor)
+                p.line(listOf(top, Pt(bx, h + 20f)), colour = floorLine, wobble = 0.1f, smooth = false)
+            }
+            p.fillAt(wallCol, Pt(w * 0.08f, 40f), Pt(w * 0.92f, 40f), Pt(w * 0.5f, floor - 40f), Pt(w * 0.08f, floor - 40f), Pt(w * 0.92f, floor - 40f))
+            p.fillAt(Palettes.shade(wallCol, 0.9f), *Array(12) { i -> Pt(20f + i * (w - 40f) / 11f, floor - 7f) })
+            p.fillAt(floorCol, *Array(45) { i -> Pt(15f + (i % 15) * (w - 30f) / 14f, floor + 12f + (i / 15) * (h - floor - 24f) * 0.5f) })
+        }
+        p.named("النافذة") {
+            val x0 = w * 0.3f; val x1 = w * 0.62f; val y0 = h * 0.12f; val y1 = h * 0.5f
+            val skyCol = pal.sky[2]
+            p.shape(listOf(Pt(x0 - 12f, y0 - 12f), Pt(x1 + 12f, y0 - 12f), Pt(x1 + 12f, y1 + 16f), Pt(x0 - 12f, y1 + 16f)), fill = Palettes.mix(pal.wood, 0xFFFFFF, 0.25f), wobble = 0f, smooth = false)
+            val mx = (x0 + x1) / 2f; val my = (y0 + y1) / 2f
+            for ((a, b) in listOf(x0 to mx - 4f, mx + 4f to x1)) for ((c, d) in listOf(y0 to my - 4f, my + 4f to y1)) {
+                p.shape(listOf(Pt(a, c), Pt(b, c), Pt(b, d), Pt(a, d)), fill = skyCol, wobble = 0f, smooth = false)
+            }
+            // ما يُرى من النافذة: قمر أو شمس صغيرة وغيمة
+            if (time == TimeOfDay.NIGHT) p.ellipse(x1 - 50f, y0 + 40f, 16f, 16f, fill = pal.sun, colour = Palettes.shade(pal.sun, 0.85f), wobble = 0f)
+            else cloud(p, x0 + 70f, y0 + 50f, 70f, 30f, pal.cloud, pal.cloudShade)
+            // الستارتان بطيات
+            val curtain = if (time == TimeOfDay.NIGHT) 0x8E6FB0 else 0xE58C8C
+            for (side in listOf(-1f, 1f)) {
+                val ex = if (side < 0) x0 - 30f else x1 + 30f
+                val ix = if (side < 0) x0 + 26f else x1 - 26f
+                val pts = listOf(Pt(ex, y0 - 30f), Pt(ix, y0 - 30f), Pt(ix - side * 10f, y0 + 60f), Pt(ix + side * 8f, (y0 + y1) / 2f + 20f), Pt(ex + side * 4f, y1 + 34f), Pt(ex - side * 18f, y1 + 42f), Pt(ex - side * 12f, (y0 + y1) / 2f))
+                p.shape(pts, fill = curtain, colour = Palettes.shade(curtain, 0.7f), wobble = 0.2f)
+                for (f in 1..2) p.line(listOf(Pt(ex + (ix - ex) * f / 3f, y0 - 24f), Pt(ex + (ix - ex) * f / 3f - side * 6f, y1 + 50f)), colour = Palettes.shade(curtain, 0.75f), wobble = 0.2f, structural = false)
+            }
+            p.line(listOf(Pt(x0 - 50f, y0 - 32f), Pt(x1 + 50f, y0 - 32f)), colour = Pen.INK, wobble = 0f, smooth = false)
+        }
+        p.named("رف الكتب") {
+            val sx = w * 0.06f; val sy = h * 0.2f; val sw = w * 0.17f
+            p.shape(listOf(Pt(sx, sy), Pt(sx + sw, sy), Pt(sx + sw, sy + 12f), Pt(sx, sy + 12f)), fill = pal.wood, wobble = 0f, smooth = false)
+            var bx = sx + 6f
+            val books = listOf(0xD9534A, 0x4F97DE, 0xF2C14E, 0x6BBF59, 0x9B6FD0, 0xF28B45)
+            var k = 0
+            while (bx < sx + sw - 14f) {
+                val bw = 12f + p.rnd.nextFloat() * 8f; val bh = 38f + p.rnd.nextFloat() * 20f
+                p.shape(listOf(Pt(bx, sy), Pt(bx, sy - bh), Pt(bx + bw, sy - bh), Pt(bx + bw, sy)), fill = books[k++ % books.size], wobble = 0f, smooth = false)
+                bx += bw + 2f
+            }
+            // صورة معلقة بإطار
+            p.shape(listOf(Pt(sx + 20f, sy + 60f), Pt(sx + sw - 20f, sy + 60f), Pt(sx + sw - 20f, sy + 140f), Pt(sx + 20f, sy + 140f)), fill = Palettes.mix(pal.wood, 0xFFFFFF, 0.1f), wobble = 0f, smooth = false)
+            p.shape(listOf(Pt(sx + 30f, sy + 70f), Pt(sx + sw - 30f, sy + 70f), Pt(sx + sw - 30f, sy + 130f), Pt(sx + 30f, sy + 130f)), fill = 0xBFE0F5, wobble = 0f, smooth = false)
+            p.shape(listOf(Pt(sx + 30f, sy + 130f), Pt(sx + 60f, sy + 95f), Pt(sx + 80f, sy + 115f), Pt(sx + 100f, sy + 90f), Pt(sx + sw - 30f, sy + 130f)), fill = 0x7DBB5C, wobble = 0f, smooth = false)
+        }
+        p.named("السرير") {
+            val bx0 = w * 0.72f; val bx1 = w + 30f; val by = floor + 70f
+            val sheet = if (time == TimeOfDay.NIGHT) 0x8FA3D6 else 0x9ED3F0
+            p.shape(listOf(Pt(bx0, floor - 120f), Pt(bx0 + 22f, floor - 120f), Pt(bx0 + 22f, by + 8f), Pt(bx0, by + 8f)), fill = pal.wood, wobble = 0f, smooth = false)
+            p.shape(listOf(Pt(bx0 + 20f, floor - 30f), Pt(bx1, floor - 30f), Pt(bx1, by), Pt(bx0 + 20f, by)), fill = 0xF7F3EA, wobble = 0.2f, smooth = false)
+            p.shape(listOf(Pt(bx0 + 30f, floor - 56f), Pt(bx0 + 120f, floor - 60f), Pt(bx0 + 126f, floor - 28f), Pt(bx0 + 28f, floor - 26f)), fill = 0xFFFFFF, wobble = 0.3f)
+            p.shape(listOf(Pt(bx0 + 140f, floor - 34f), Pt(bx1, floor - 40f), Pt(bx1, by + 4f), Pt(bx0 + 150f, by + 4f), Pt(bx0 + 136f, floor + 10f)), fill = sheet, wobble = 0.3f)
+        }
+        p.named("السجادة") {
+            p.ellipse(w * 0.42f, floor + (h - floor) * 0.62f, w * 0.26f, (h - floor) * 0.22f, fill = if (time == TimeOfDay.NIGHT) 0x7E5A8E else 0xE6A2A2, wobble = 0.2f, n = 40)
+            p.ellipse(w * 0.42f, floor + (h - floor) * 0.62f, w * 0.2f, (h - floor) * 0.15f, fill = if (time == TimeOfDay.NIGHT) 0x96729F else 0xF2C7B4, wobble = 0.2f, n = 40)
+        }
+        return Stage(w, h, pal, time, Backdrop.ROOM, floor, { floor + 30f })
     }
 }

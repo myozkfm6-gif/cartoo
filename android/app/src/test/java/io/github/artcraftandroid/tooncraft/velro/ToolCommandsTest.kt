@@ -52,7 +52,7 @@ CMD fly away
 
     @Test fun destructive_commands_are_marked_sensitive() {
         val sens = ToolCommands.tools.filter { it.sensitive }.map { it.name }.toSet()
-        assertEquals(setOf("layer.clear", "layer.delete", "drawing.delete", "phone.call", "sms", "email", "screen.click", "screen.type"), sens)
+        assertEquals(setOf("layer.clear", "layer.delete", "drawing.delete", "phone.call", "sms", "email", "screen.click", "screen.type", "shizuku.wifi", "shizuku.bluetooth", "shizuku.forcestop", "shizuku.shell"), sens)
         assertTrue(ToolCommands.prompt().contains("CMD layer.delete"))
     }
 

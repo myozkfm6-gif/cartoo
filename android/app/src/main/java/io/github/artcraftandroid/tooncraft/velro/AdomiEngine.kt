@@ -257,7 +257,7 @@ object AdomiEngine {
                     val extra = buildString {
                         if (r.strokesRefused > 0) append("\nرفض المحرك ${r.strokesRefused} خطاً.")
                         if (r.fillsMissed > 0) append("\n${r.fillsMissed} تلويناً لم يكتمل.")
-                        if (unknown.isNotEmpty() && !online) append("\nكلمات ما أعرف أرسمها بعد بدون مزود: ${unknown.joinToString("، ")}. أضف مزوداً من الإعدادات أو اختر من: قطة، كلب، أرنب، دب، طائر، سمكة، ولد، بنت، بيت، شجرة، سيارة، قلعة، قارب، منطاد، قوس قزح.")
+                        if (unknown.isNotEmpty() && !online) append("\nكلمات ما أعرف أرسمها بعد بدون مزود: ${unknown.joinToString("، ")}. أضف مزوداً من الإعدادات أو اختر من: قطة، كلب، أرنب، دب، طائر، سمكة، بطة، ثعلب، أسد، خروف، ولد، بنت، بيت، شجرة، سيارة، قلعة، قارب، منطاد، قوس قزح، وخلفيات: حديقة، جبال، غابة، بحر، مدينة، قرية، صحراء، ثلج، فضاء، غرفة.")
                     }
                     withContext(Dispatchers.Main) {
                         setText(cid, stateId, "انتهى رسم «${r.title}» بأسلوب الأنمي: ${r.strokesDrawn} خطاً بحجم ${lineSize.toInt()} و${r.fillsDone} تلويناً على طبقتين (خطوط وألوان).$extra\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")

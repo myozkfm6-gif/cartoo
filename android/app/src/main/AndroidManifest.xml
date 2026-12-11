@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Adomi's optional floating bubble over other apps (asked only when the user turns it on) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Adomi phone commands (from Mosaic): each runtime one is asked only when the user turns it on in
          «صلاحيات أدومي»; without it the command opens the system app for the user to finish -->
@@ -157,6 +160,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Adomi's floating bubble: a visible foreground service while the bubble is shown -->
+        <service
+            android:name=".velro.device.FloatingAdomi"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating assistant bubble the user opens over other apps to chat with the in-app assistant" />
+        </service>
+
         <!-- optional screen control for Adomi; works only after the user enables it in the system -->
         <service
             android:name=".velro.device.AdomiAccessibilityService"
@@ -172,6 +185,15 @@
         </service>
 
         <!-- hands exported project files to the share sheet -->
+        <!-- optional advanced control through Shizuku (only when the user installs and allows it) -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

@@ -239,6 +239,83 @@ object Characters {
     }
 
     /** أنواع الشخصيات المعروفة لمؤلف المشهد. */
+
+    fun duck(p: Pen, x: Float, y: Float, s: Float, feather: Int = 0xF7D046, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("بطة") {
+            val orange = 0xF29A3B
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 14f - 12f, 0f), Pt(side * 14f + 14f, 0f), Pt(side * 14f, -14f)), fill = orange, smooth = false, wobble = 0f)
+            shape(listOf(Pt(40f, -60f), Pt(70f, -82f), Pt(66f, -52f)), fill = Palettes.shade(feather, 0.88f))                                   // الذيل
+            shape(ellipsePts(6f, -46f, 58f, 38f), fill = feather)                                                                               // الجسم
+            shape(listOf(Pt(10f, -56f), Pt(46f, -66f), Pt(40f, -38f), Pt(14f, -36f)), fill = Palettes.shade(feather, 0.88f))                   // الجناح
+            shape(ellipsePts(-20f, -118f, 46f, 42f), fill = feather)                                                                            // الرأس
+            face(this, -20f, -120f, 46f, mood, iris = 0x2E2620, gap = 0.46f, mouth = false)
+            shape(listOf(Pt(-52f, -104f), Pt(-84f, -100f), Pt(-80f, -88f), Pt(-50f, -92f)), fill = orange, smooth = false, wobble = 0f)         // المنقار
+            line(listOf(Pt(-24f, -160f), Pt(-18f, -172f)), wobble = 0f, structural = false)
+        }
+    }
+
+    fun fox(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xE8782E, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("ثعلب") {
+            val cream = 0xFBEBD6
+            // الذيل الكثيف بطرف أبيض
+            shape(listOf(Pt(26f, -34f), Pt(80f, -40f), Pt(118f, -84f), Pt(112f, -128f), Pt(90f, -110f), Pt(70f, -70f), Pt(30f, -58f)), fill = fur)
+            shape(listOf(Pt(112f, -128f), Pt(124f, -112f), Pt(118f, -84f), Pt(104f, -98f), Pt(100f, -116f)), fill = cream, wobble = 0.2f)
+            ellipse(0f, -50f, 40f, 46f, fill = fur)
+            ellipse(0f, -44f, 22f, 30f, fill = cream, wobble = 0.2f)
+            legs(this, Palettes.shade(fur, 0.6f), 18f, -18f, 18f, 11f)
+            for (side in listOf(-1f, 1f)) {
+                shape(listOf(Pt(side * 26f, -170f), Pt(side * 58f, -222f), Pt(side * 66f, -150f)), fill = fur, smooth = false)
+                shape(listOf(Pt(side * 36f, -172f), Pt(side * 56f, -206f), Pt(side * 58f, -160f)), fill = 0x3A2A24, colour = 0x3A2A24, smooth = false, wobble = 0f)
+            }
+            shape(listOf(Pt(-70f, -150f), Pt(-60f, -186f), Pt(-20f, -200f), Pt(20f, -200f), Pt(60f, -186f), Pt(70f, -150f), Pt(36f, -104f), Pt(0f, -96f), Pt(-36f, -104f)), fill = fur)
+            shape(listOf(Pt(-66f, -146f), Pt(-30f, -134f), Pt(0f, -100f), Pt(30f, -134f), Pt(66f, -146f), Pt(36f, -106f), Pt(0f, -98f), Pt(-36f, -106f)), fill = cream, wobble = 0.2f)
+            face(this, 0f, -150f, 62f, mood, iris = 0xC27A1E, mouthY = 0.52f)
+            ellipse(0f, -116f, 7f, 5f, fill = 0x2E2620, wobble = 0f, n = 12)
+        }
+    }
+
+    fun lion(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xF2B84B, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("أسد") {
+            val mane = 0xC0612B
+            line(Pen.bez(Pt(30f, -30f), Pt(80f, -30f), Pt(90f, -70f), Pt(96f, -96f), 12), colour = INK, wobble = 0.2f)                       // الذيل
+            ellipse(98f, -102f, 10f, 12f, fill = mane, wobble = 0.2f)
+            ellipse(0f, -54f, 48f, 50f, fill = fur)
+            ellipse(0f, -48f, 26f, 30f, fill = Palettes.mix(fur, 0xFFF4DC, 0.55f), wobble = 0.2f)
+            legs(this, fur, 22f, -18f, 20f, 13f)
+            // اللبدة: وردة من الفصوص حول الرأس
+            val n = 12
+            val maneOutline = ArrayList<Pt>()
+            for (i in 0 until n * 6) {
+                val a = 2f * PI.toFloat() * i / (n * 6)
+                val bump = 1f + 0.12f * kotlin.math.abs(sin(a * n / 2f))
+                maneOutline.add(Pt(96f * bump * cos(a), -146f + 90f * bump * sin(a)))
+            }
+            shape(maneOutline, fill = mane, wobble = 0.2f)
+            for (side in listOf(-1f, 1f)) ellipse(side * 50f, -196f, 16f, 16f, fill = fur)
+            shape(ellipsePts(0f, -146f, 64f, 58f), fill = fur)
+            ellipse(0f, -116f, 26f, 18f, fill = Palettes.mix(fur, 0xFFF4DC, 0.55f), wobble = 0.2f)
+            face(this, 0f, -152f, 64f, mood, iris = 0x8A5A1E, mouthY = 0.62f)
+            shape(listOf(Pt(-9f, -128f), Pt(9f, -128f), Pt(0f, -118f)), fill = 0x7A4A32, smooth = false, wobble = 0f)
+        }
+    }
+
+    fun sheep(p: Pen, x: Float, y: Float, s: Float, wool: Int = 0xFAF7F0, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("خروف") {
+            val skin = 0x4A3E3A
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 24f - 6f, -40f), Pt(side * 24f - 6f, 0f), Pt(side * 24f + 6f, 0f), Pt(side * 24f + 6f, -40f)), fill = skin, smooth = false, wobble = 0.2f)
+            // صوف متموج: دائرة بحافة من الفصوص
+            val body = ArrayList<Pt>()
+            for (i in 0 until 72) { val a = 2f * PI.toFloat() * i / 72; val r = 1f + 0.08f * cos(a * 9f); body.add(Pt(70f * r * cos(a), -66f + 44f * r * sin(a))) }
+            shape(body, fill = wool, colour = Palettes.shade(wool, 0.55f), wobble = 0.1f)
+            for (side in listOf(-1f, 1f)) shape(ellipsePts(side * 52f, -124f, 22f, 10f, rot = side * 0.4f), fill = skin)
+            shape(ellipsePts(-40f + 40f, -118f, 40f, 44f), fill = skin)
+            val tuft = ArrayList<Pt>()
+            for (i in 0 until 36) { val a = PI.toFloat() + PI.toFloat() * i / 35; val r = 1f + 0.12f * cos(a * 7f); tuft.add(Pt(34f * r * cos(a), -146f + 20f * r * sin(a))) }
+            shape(tuft, fill = wool, colour = Palettes.shade(wool, 0.55f), wobble = 0.1f)
+            face(this, 0f, -112f, 40f, mood, iris = 0x3B2A20, gap = 0.48f, mouthY = 0.6f)
+        }
+    }
+
     fun draw(p: Pen, kind: String, x: Float, y: Float, s: Float, colour: Int?, mood: Mood, flip: Boolean) {
         when (kind) {
             "cat" -> cat(p, x, y, s, colour ?: 0xF2A65A, mood, flip)
@@ -250,6 +327,10 @@ object Characters {
             "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, mood = mood, flip = flip)
             "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, mood = mood, flip = flip)
             "adomi" -> adomi(p, x, y, s, mood)
+            "duck" -> duck(p, x, y, s, colour ?: 0xF7D046, mood, flip)
+            "fox" -> fox(p, x, y, s, colour ?: 0xE8782E, mood, flip)
+            "lion" -> lion(p, x, y, s, colour ?: 0xF2B84B, mood, flip)
+            "sheep" -> sheep(p, x, y, s, colour ?: 0xFAF7F0, mood, flip)
         }
     }
 

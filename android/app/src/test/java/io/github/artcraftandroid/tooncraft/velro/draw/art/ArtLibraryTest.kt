@@ -55,6 +55,10 @@ class ArtLibraryTest {
         "space" to "أدومي في الفضاء",
         "village_rainbow" to "قرية فيها بيتين وقوس قزح وسيارة حمراء",
         "mountains_sad_dog" to "كلب حزين بالجبال",
+        "room_girl_night" to "بنت وقطة بغرفتها بالليل",
+        "room_day" to "ولد في غرفة نوم وقت النهار",
+        "forest_sunset_fox" to "غابة وقت الغروب فيها ثعلب وطائر",
+        "farm_animals" to "قرية فيها خروف وبطة وأسد",
     )
 
     @Test fun every_scene_is_composed_with_closed_coloured_regions() {

@@ -248,6 +248,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.input.motionprediction)
     implementation(libs.jna) { artifact { type = "aar" } }
+    // Shizuku (MIT): optional advanced phone control through the user's own Shizuku service
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     testImplementation(libs.junit)
     testImplementation(libs.json)
 }

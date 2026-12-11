@@ -62,10 +62,15 @@ object ToolCommands {
         ToolSpec("screen.back", "", "زر الرجوع"),
         ToolSpec("screen.home", "", "الشاشة الرئيسية"),
         ToolSpec("speak", "<text>", "نطق نص بصوت"),
+        // ── تحكم متقدم عبر Shizuku (اختياري) ──
+        ToolSpec("shizuku.wifi", "on|off", "تشغيل/إطفاء الواي فاي (Shizuku)", sensitive = true),
+        ToolSpec("shizuku.bluetooth", "on|off", "تشغيل/إطفاء البلوتوث (Shizuku)", sensitive = true),
+        ToolSpec("shizuku.forcestop", "<package.name>", "إيقاف تطبيق بالقوة (Shizuku)", sensitive = true),
+        ToolSpec("shizuku.shell", "<allowed shell command>", "أمر shell من قائمة مسموحة (Shizuku)", sensitive = true),
     )
 
     /** أوامر الهاتف لا تحتاج لوحة رسم. */
-    fun isDevice(name: String) = name.substringBefore('.') in setOf("phone", "sms", "email", "contact", "alarm", "timer", "volume", "brightness", "app", "url", "screen", "speak")
+    fun isDevice(name: String) = name.substringBefore('.') in setOf("phone", "sms", "email", "contact", "alarm", "timer", "volume", "brightness", "app", "url", "screen", "speak", "shizuku")
 
     /** المعاملات النصية الحرة مفصولة بـ « | ». */
     fun fields(c: ToolCall): List<String> = c.args.joinToString(" ").split('|').map { it.trim() }
@@ -122,6 +127,9 @@ object ToolCommands {
             "frame" -> int(0).let { if (it == null || it < 1) "رقم إطار غير صالح" else null }
             "fps" -> int(0).let { if (it == null || it !in 1..60) "السرعة بين 1 و60" else null }
             "phone.call", "contact.search", "app.open", "screen.click", "screen.type", "speak" -> if (c.args.isEmpty()) "المعامل مطلوب" else null
+            "shizuku.wifi", "shizuku.bluetooth" -> if (c.args.firstOrNull()?.lowercase() !in setOf("on", "off")) "اكتب on أو off" else null
+            "shizuku.forcestop" -> if (c.args.firstOrNull()?.matches(Regex("[A-Za-z][\\w.]+")) != true) "اسم حزمة غير صالح" else null
+            "shizuku.shell" -> if (c.args.isEmpty()) "الأمر مطلوب" else null
             "sms" -> fields(c).let { if (it.size < 2 || it[0].isBlank() || it[1].isBlank()) "اكتب الرقم ثم | ثم الرسالة" else null }
             "email" -> fields(c).let { if (it.isEmpty() || !it[0].contains('@')) "عنوان بريد غير صالح" else null }
             "alarm" -> Regex("^(\\d{1,2})[:.](\\d{2})$").find(c.args.getOrNull(0) ?: "").let { m ->

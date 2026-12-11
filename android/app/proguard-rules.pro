@@ -4,3 +4,7 @@
 -keep class * implements com.sun.jna.** { *; }
 -keep class io.github.artcraftandroid.tooncraft.core.** { *; }
 -dontwarn java.awt.**
+
+# Shizuku: the remote shell is reached by reflection (newProcess), keep the API class whole.
+-keep class rikka.shizuku.Shizuku { *; }
+-keep class rikka.shizuku.ShizukuRemoteProcess { *; }

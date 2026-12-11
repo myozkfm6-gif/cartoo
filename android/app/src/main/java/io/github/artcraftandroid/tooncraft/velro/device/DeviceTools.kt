@@ -104,6 +104,7 @@ object DeviceTools {
             }
             "url.open" -> Result(start(c, Intent(Intent.ACTION_VIEW, Uri.parse(a[0]))), "فتحت الرابط")
             "speak" -> Speech.speak(c, a.joinToString(" ")).let { Result(it == null, it ?: "أنطق النص") }
+            "shizuku.wifi", "shizuku.bluetooth", "shizuku.forcestop", "shizuku.shell" -> ShizukuBridge.tool(c, call.name, a)
             else -> if (call.name.startsWith("screen.")) ScreenControl.run(call) else Result(false, "أمر غير معروف")
         }
     }

@@ -54,6 +54,23 @@ fun PermissionsPanel(onBack: () -> Unit) {
             Item("التحكم بالشاشة (خدمة الوصول)", "قراءة الشاشة والضغط والكتابة في التطبيقات الأخرى عندما تطلب ذلك. لا يقرأ حقول كلمات المرور.", ScreenControl.enabled) {
                 c.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
+            val shz = ShizukuBridge.state(c)
+            Item("Shizuku (تحكم متقدم)", "واي فاي، بلوتوث، إيقاف تطبيقات، وأوامر مسموحة. الحالة: ${shz.ar}", shz == ShizukuBridge.State.READY) {
+                android.widget.Toast.makeText(c, ShizukuBridge.request(c), android.widget.Toast.LENGTH_LONG).show()
+            }
+            Item("الظهور فوق التطبيقات", "لفقاعة أدومي العائمة فوق باقي التطبيقات", FloatingAdomi.canShow(c)) { FloatingAdomi.askPermission(c) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("أدومي العائم", style = MaterialTheme.typography.bodyLarge)
+                    Text(if (FloatingAdomi.running) "الفقاعة ظاهرة الآن. اسحبها لأسفل الشاشة لإغلاقها." else "فقاعة تكلّم منها أدومي وأنت داخل أي تطبيق", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(checked = FloatingAdomi.running, onCheckedChange = { on ->
+                    if (!on) FloatingAdomi.stop(c)
+                    else if (!FloatingAdomi.canShow(c)) FloatingAdomi.askPermission(c)
+                    else FloatingAdomi.start(c)?.let { android.widget.Toast.makeText(c, it, android.widget.Toast.LENGTH_LONG).show() }
+                    tick++
+                })
+            }
             androidx.compose.material3.HorizontalDivider()
             TelegramSection()
         }

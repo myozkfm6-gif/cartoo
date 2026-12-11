@@ -34,6 +34,8 @@ object Composer {
         for (pre in listOf("وال", "بال", "فال", "كال", "لل", "ال", "و", "ب", "ل", "ف")) if (w.startsWith(pre) && w.length - pre.length >= 2) out.add(w.removePrefix(pre))
         for (x in out.toList()) {
             for (suf in listOf("ات", "ين", "ون", "ه", "ها", "ان")) if (x.endsWith(suf) && x.length - suf.length >= 2) out.add(x.removeSuffix(suf))
+            // التاء المربوطة قبل الضمير: «غرفتها» ← «غرفه»، «قطتي» ← «قطه»
+            for (suf in listOf("تها", "تهم", "ته", "تي", "تك")) if (x.endsWith(suf) && x.length - suf.length >= 2) out.add(x.removeSuffix(suf) + "ه")
             // المثنى المؤنث: «شجرتين» ← «شجره»، «قطتان» ← «قطه»
             for (suf in listOf("تين", "تان")) if (x.endsWith(suf) && x.length - suf.length >= 2) { val b = x.removeSuffix(suf); out.add(b + "ه"); out.add(b) }
         }
@@ -47,6 +49,10 @@ object Composer {
         "bear" to listOf("دب", "دبدوب", "دببه", "bear", "teddy"),
         "bird" to listOf("طير", "طائر", "عصفور", "عصافير", "طيور", "bird", "birds"),
         "fish" to listOf("سمك", "سمكه", "اسماك", "fish"),
+        "duck" to listOf("بطه", "بط", "بطات", "وزه", "duck", "ducks", "duckling"),
+        "fox" to listOf("ثعلب", "ثعالب", "fox", "foxes"),
+        "lion" to listOf("اسد", "lion", "lions"),
+        "sheep" to listOf("خروف", "خرفان", "غنم", "نعجه", "sheep", "lamb"),
         "boy" to listOf("ولد", "صبي", "طفل", "ولدين", "اطفال", "boy", "kid", "child"),
         "girl" to listOf("بنت", "بنيه", "طفله", "فتاه", "girl"),
         "adomi" to listOf("ادومي", "روبوت", "robot", "adomi"),
@@ -76,6 +82,7 @@ object Composer {
         Backdrop.CITY to listOf("مدينه", "مدن", "شارع", "عماره", "عمارات", "city", "street", "town"),
         Backdrop.FOREST to listOf("غابه", "غابات", "forest", "woods", "jungle"),
         Backdrop.MOUNTAINS to listOf("جبل", "جبال", "mountain", "mountains"),
+        Backdrop.ROOM to listOf("غرفه", "غرف", "غرفتي", "room", "bedroom", "indoors"),
         Backdrop.VILLAGE to listOf("قريه", "ريف", "مزرعه", "village", "farm", "countryside"),
         Backdrop.DESERT to listOf("صحراء", "صحرا", "رمل", "كثبان", "desert", "dunes"),
         Backdrop.SNOW to listOf("ثلج", "ثلوج", "شتاء", "شتا", "snow", "winter"),
@@ -152,7 +159,7 @@ object Composer {
 
     /**
      * وصف مشهد من النموذج (اختياري)، أسطر بسيطة لا يصعب على النماذج الصغيرة:
-     * SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain> <day|sunset|night>
+     * SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room> <day|sunset|night>
      * ITEM <kind> [count] [#RRGGBB|colour name] [big|small] [happy|sad|surprised|angry|calm]
      */
     fun parseSpec(reply: String, fallbackTitle: String, seed: Int): SceneSpec? {
@@ -192,7 +199,7 @@ object Composer {
     /** تعليمات للنموذج لكتابة وصف المشهد. */
     fun specPrompt(): String = """You choose the composition of a 2D anime-style picture. A drawing engine draws everything; you only pick from its library.
 Reply ONLY with lines, no other text:
-SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain> <day|sunset|night>
+SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room> <day|sunset|night>
 ITEM <kind> [count 1-6] [colour #RRGGBB] [big|small] [happy|sad|surprised|angry|calm]
 Kinds: ${(characters.keys + props.keys).joinToString(" ")}
 Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the user's request (characters, colours, mood, time of day)."""
@@ -202,7 +209,9 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
     fun compose(spec: SceneSpec, width: Float = 1000f, height: Float = 562.5f): Composition {
         val pen = Pen(width, height, spec.seed)
         // قوس قزح يُرسم مع السماء قبل الجبال
-        val stage = Backgrounds.draw(pen, spec.backdrop, spec.time)
+        val castle = spec.items.firstOrNull { it.kind == "castle" }
+        val stage = Backgrounds.draw(pen, spec.backdrop, spec.time,
+            if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null)
         val sky = spec.items.filter { it.kind in setOf("rainbow", "cloud", "star", "balloon") }
         val ground = spec.items.filter { it !in sky }.toMutableList()
         // الغابة بلا أشجار ليست غابة: نضيف صفاً من الأشجار في العمق إن لم يطلبها المستخدم
@@ -254,7 +263,8 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         // القلعة على القمة
         others.filter { it.kind == "castle" }.forEach { c ->
             val pk = st.peak
-            if (pk != null) placed.add(Placed(c, pk.x, pk.y + 6f, if (c.big) 0.75f else 0.55f, false, 60f))
+            if (pk != null && st.kind == Backdrop.CASTLE) Unit   // رُسمت مع الجبال على القمة
+            else if (pk != null) placed.add(Placed(c, pk.x, pk.y + 6f, if (c.big) 0.75f else 0.55f, false, 60f))
             else placed.add(Placed(c, w * 0.5f, st.baseAt(w * 0.5f, 0.05f), if (c.big) 0.9f else 0.7f, false, 70f))
         }
         // الأشياء الوسطى: بيوت، أشجار، سيارات... موزعة على الجانبين وفي العمق
@@ -279,7 +289,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             else if (s.kind == "bird" && i > 0) st.horizon * (0.5f + 0.3f * p.rnd.nextFloat())
             else if (st.floating) st.h * 0.85f
             else st.baseAt(tx0, depth)
-            val sizeK = when (s.kind) { "bird" -> 0.7f; "fish" -> 0.7f; "boy", "girl" -> 1.1f; else -> 1f }
+            val sizeK = when (s.kind) { "bird" -> 0.7f; "fish" -> 0.7f; "duck" -> 0.8f; "boy", "girl" -> 1.1f; else -> 1f }
             var sc = (if (st.floating) 1.05f else st.scaleAt(base) * 1.05f) * sizeK * (if (n > 2) 0.8f else 1f)
             if (s.big) sc *= 1.25f
             if (s.small) sc *= 0.7f
@@ -321,11 +331,11 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         "cat" to "قطة", "dog" to "كلب", "rabbit" to "أرنب", "bear" to "دب", "bird" to "طائر", "fish" to "سمكة", "boy" to "ولد", "girl" to "بنت", "adomi" to "أدومي",
         "house" to "بيت", "tree" to "شجرة", "pine" to "صنوبرة", "flower" to "زهرة", "car" to "سيارة", "castle" to "قلعة", "boat" to "قارب", "balloon" to "منطاد",
         "heart" to "قلب", "apple" to "تفاحة", "rock" to "صخرة", "bush" to "شجيرة", "fence" to "سياج", "rainbow" to "قوس قزح", "cactus" to "صبار", "pyramid" to "هرم",
-        "star" to "نجمة", "cloud" to "غيمة",
+        "star" to "نجمة", "cloud" to "غيمة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف",
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
-        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة",
+        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة",
     )
     val timeArabic = mapOf(TimeOfDay.DAY to "نهار", TimeOfDay.SUNSET to "غروب", TimeOfDay.NIGHT to "ليل")
 
