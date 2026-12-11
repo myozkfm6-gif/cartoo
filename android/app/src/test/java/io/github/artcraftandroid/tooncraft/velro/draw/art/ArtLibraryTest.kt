@@ -67,6 +67,8 @@ class ArtLibraryTest {
         "underwater_fish" to "ثلاث سمكات تحت البحر",
         "lake_sunset_boat" to "بحيرة بين الجبال وقت الغروب وقارب",
         "lake_night_deer" to "بحيرة بالليل وأرنب",
+        "penguins_snow" to "بطريقين بالثلج",
+        "frog_lake_panda" to "ضفدع وباندا عند البحيرة",
         "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",
     )
 

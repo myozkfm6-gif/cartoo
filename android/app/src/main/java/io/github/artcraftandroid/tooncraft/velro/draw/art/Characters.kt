@@ -316,6 +316,54 @@ object Characters {
         }
     }
 
+    fun penguin(p: Pen, x: Float, y: Float, s: Float, body: Int = 0x2F3A4C, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("بطريق") {
+            val orange = 0xF29A3A
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 8f, -6f), Pt(side * 38f, -8f), Pt(side * 36f, 4f), Pt(side * 6f, 4f)), fill = orange, smooth = false, wobble = 0.1f)
+            // جسم بيضاوي طويل يضم الرأس، وجناحان صغيران
+            for (side in listOf(-1f, 1f)) shape(listOf(Pt(side * 52f, -120f), Pt(side * 78f, -80f), Pt(side * 70f, -52f), Pt(side * 50f, -70f)), fill = body)
+            shape(ellipsePts(0f, -100f, 62f, 98f), fill = body)
+            shape(ellipsePts(0f, -78f, 42f, 70f), fill = 0xFAF8F2)
+            shape(ellipsePts(0f, -150f, 46f, 34f), fill = 0xFAF8F2)
+            face(this, 0f, -152f, 48f, mood, iris = 0x2A2A36, mouth = false)
+            shape(listOf(Pt(-12f, -134f), Pt(12f, -134f), Pt(0f, -118f)), fill = orange, smooth = false, wobble = 0f)
+        }
+    }
+
+    fun frog(p: Pen, x: Float, y: Float, s: Float, skin: Int = 0x6CC24A, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("ضفدع") {
+            val belly = Palettes.mix(skin, 0xFFF6D8, 0.6f)
+            for (side in listOf(-1f, 1f)) ellipse(side * 44f, -14f, 30f, 14f, fill = skin)
+            shape(ellipsePts(0f, -62f, 66f, 54f), fill = skin)
+            ellipse(0f, -50f, 38f, 30f, fill = belly, wobble = 0.2f)
+            // العينان البارزتان فوق الرأس
+            for (side in listOf(-1f, 1f)) ellipse(side * 34f, -116f, 24f, 22f, fill = skin)
+            for (side in listOf(-1f, 1f)) {
+                ellipse(side * 34f, -116f, 15f, 15f, fill = 0xFAFAF7, wobble = 0f)
+                ellipse(side * 34f, -114f, 8f, 9f, fill = 0x2A2A30, wobble = 0f, n = 12)
+                ellipse(side * 31f, -118f, 3f, 3f, fill = 0xFFFFFF, colour = 0xFFFFFF, wobble = 0f, n = 8)
+            }
+            val sad = mood == Mood.SAD
+            line(Pen.quad(Pt(-30f, -86f), Pt(0f, if (sad) -96f else -70f), Pt(30f, -86f), 10), wobble = 0f)
+            for (side in listOf(-1f, 1f)) ellipse(side * 44f, -84f, 8f, 5f, fill = 0xF29BB5, colour = 0xF29BB5, wobble = 0f, n = 10)
+        }
+    }
+
+    fun panda(p: Pen, x: Float, y: Float, s: Float, fur: Int = 0xFAF8F2, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s, flip) {
+        named("باندا") {
+            val black = 0x2E2E36
+            ellipse(0f, -54f, 52f, 52f, fill = fur)
+            legs(this, black, 24f, -18f, 22f, 14f)
+            for (side in listOf(-1f, 1f)) ellipse(side * 44f, -70f, 16f, 26f, fill = black, rot = side * 0.5f)
+            for (side in listOf(-1f, 1f)) ellipse(side * 52f, -192f, 22f, 22f, fill = black)
+            shape(ellipsePts(0f, -144f, 72f, 62f), fill = fur)
+            // بقعتا العينين الداكنتان ثم العينان فوقهما
+            for (side in listOf(-1f, 1f)) ellipse(side * 28f, -150f, 20f, 26f, fill = black, rot = side * -0.5f)
+            face(this, 0f, -152f, 70f, mood, iris = 0x3E2A1E, mouthY = 0.6f)
+            ellipse(0f, -126f, 10f, 7f, fill = 0x2E2620, wobble = 0f, n = 14)
+        }
+    }
+
     fun draw(p: Pen, kind: String, x: Float, y: Float, s: Float, colour: Int?, mood: Mood, flip: Boolean, hair: Int? = null) {
         when (kind) {
             "cat" -> cat(p, x, y, s, colour ?: 0xF2A65A, mood, flip)
@@ -332,6 +380,9 @@ object Characters {
             "fox" -> fox(p, x, y, s, colour ?: 0xE8782E, mood, flip)
             "lion" -> lion(p, x, y, s, colour ?: 0xF2B84B, mood, flip)
             "sheep" -> sheep(p, x, y, s, colour ?: 0xFAF7F0, mood, flip)
+            "penguin" -> penguin(p, x, y, s, colour ?: 0x2F3A4C, mood, flip)
+            "frog" -> frog(p, x, y, s, colour ?: 0x6CC24A, mood, flip)
+            "panda" -> panda(p, x, y, s, colour ?: 0xFAF8F2, mood, flip)
         }
     }
 

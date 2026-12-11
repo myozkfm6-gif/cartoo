@@ -54,6 +54,9 @@ object Composer {
         "fox" to listOf("ثعلب", "ثعالب", "fox", "foxes"),
         "lion" to listOf("اسد", "lion", "lions"),
         "sheep" to listOf("خروف", "خرفان", "غنم", "نعجه", "sheep", "lamb"),
+        "penguin" to listOf("بطريق", "بطاريق", "penguin", "penguins"),
+        "frog" to listOf("ضفدع", "ضفدعه", "ضفادع", "عكروك", "frog", "frogs"),
+        "panda" to listOf("باندا", "بانده", "panda"),
         "boy" to listOf("ولد", "صبي", "طفل", "ولدين", "اطفال", "boy", "kid", "child"),
         "girl" to listOf("بنت", "بنيه", "طفله", "فتاه", "girl"),
         "adomi" to listOf("ادومي", "روبوت", "robot", "adomi"),
@@ -177,7 +180,8 @@ object Composer {
         if ("fish" in items && backdrop == null) backdrop = Backdrop.SEA
         if ("boat" in items && backdrop == null) backdrop = Backdrop.SEA
         if (("cactus" in items || "pyramid" in items) && backdrop == null) backdrop = Backdrop.DESERT
-        if ("snowman" in items && backdrop == null) backdrop = Backdrop.SNOW
+        if (("snowman" in items || "penguin" in items) && backdrop == null) backdrop = Backdrop.SNOW
+        if ("frog" in items && backdrop == null) backdrop = Backdrop.LAKE
         if ("mushroom" in items && backdrop == null) backdrop = Backdrop.FOREST
         if ("umbrella" in items && weather == Weather.CLEAR) weather = Weather.RAIN
         if ("star" in items && time == TimeOfDay.DAY && backdrop != Backdrop.SPACE) time = TimeOfDay.NIGHT
@@ -333,7 +337,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             else if (s.kind == "bird" && i > 0) st.horizon * (0.5f + 0.3f * p.rnd.nextFloat())
             else if (st.floating) st.h * 0.85f
             else st.baseAt(tx0, depth)
-            val sizeK = when (s.kind) { "bird" -> 0.7f; "fish" -> 0.7f; "duck" -> 0.8f; "boy", "girl" -> 1.1f; else -> 1f }
+            val sizeK = when (s.kind) { "bird" -> 0.7f; "fish" -> 0.7f; "duck" -> 0.8f; "frog" -> 0.75f; "boy", "girl" -> 1.1f; else -> 1f }
             var sc = (if (st.floating || st.kind == Backdrop.UNDERWATER) 1.05f else st.scaleAt(base) * 1.05f) * sizeK * (if (n > 2) 0.8f else 1f)
             if (s.big) sc *= 1.25f
             if (s.small) sc *= 0.7f
@@ -386,7 +390,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         "cat" to "قطة", "dog" to "كلب", "rabbit" to "أرنب", "bear" to "دب", "bird" to "طائر", "fish" to "سمكة", "boy" to "ولد", "girl" to "بنت", "adomi" to "أدومي",
         "house" to "بيت", "tree" to "شجرة", "pine" to "صنوبرة", "flower" to "زهرة", "car" to "سيارة", "castle" to "قلعة", "boat" to "قارب", "balloon" to "منطاد",
         "heart" to "قلب", "apple" to "تفاحة", "rock" to "صخرة", "bush" to "شجيرة", "fence" to "سياج", "rainbow" to "قوس قزح", "cactus" to "صبار", "pyramid" to "هرم",
-        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف",
+        "star" to "نجمة", "cloud" to "غيمة", "snowman" to "رجل ثلج", "mushroom" to "فطر", "umbrella" to "مظلة", "duck" to "بطة", "fox" to "ثعلب", "lion" to "أسد", "sheep" to "خروف", "penguin" to "بطريق", "frog" to "ضفدع", "panda" to "باندا",
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
