@@ -129,3 +129,39 @@ fn the_brush_is_set_to_the_pixels_asked_and_the_state_tells_it() {
     let m = s.view_map();
     assert!((p.x - m[4]).abs() < 0.01 && (p.y - m[5]).abs() < 0.01);
 }
+
+#[test]
+fn lines_and_colours_on_their_own_layers_fill_by_the_lines_layer() {
+    let s = session();
+    // the first layer becomes the colours, a new one above it the lines
+    s.rename_drawing_layer(0, "colours".into());
+    let lines = s.agent_add_layer("lines".into()).expect("a layer added");
+    let st = s.agent_state();
+    assert_eq!(st.layers.len(), 2);
+    assert!(st.layers.iter().any(|l| l.name == "lines" && l.selected));
+    s.set_colour(0x000000);
+    s.agent_set_brush_px(8.0);
+    let mut square = line((100.0, 100.0), (300.0, 100.0), 40);
+    square.extend(line((300.0, 100.0), (300.0, 250.0), 30));
+    square.extend(line((300.0, 250.0), (100.0, 250.0), 40));
+    square.extend(line((100.0, 250.0), (100.0, 100.0), 30));
+    assert!(s.agent_stroke(square).ok);
+    assert!(s.agent_set_fill_reference(lines, true));
+    let colours = s.agent_state().layers.iter().find(|l| l.name == "colours").map(|l| l.index).expect("colours");
+    assert!(s.agent_select_layer(colours));
+    s.tap_tool(Tool::Fill);
+    s.set_colour(0x0000FF);
+    assert!(s.agent_tap(200.0, 175.0).ok);
+    // the colour went on the colours layer, inside the square only
+    let colour_at = |x: u32, y: u32| {
+        s.with(|st| {
+            let e = &st.editor;
+            let d = e.current_drawing().expect("drawing");
+            let i = d.layers.iter().position(|l| l.name == "colours").expect("colours layer");
+            d.layers[i].pixels.pixel(x, y)
+        })
+    };
+    let inside = colour_at(200, 175);
+    assert!(inside[3] > 0 && inside[2] > inside[0], "{inside:?}");
+    assert_eq!(colour_at(20, 20)[3], 0);
+}

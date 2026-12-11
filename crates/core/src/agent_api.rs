@@ -188,6 +188,46 @@ impl Session {
         self.agent_stroke(vec![AgentPoint { x, y, pressure: 0.5 }])
     }
 
+    /// A new drawing layer named `name` above the selected one, selected: its index, or none when
+    /// the drawing can't take one (no drawing on this frame, a group or video row).
+    pub fn agent_add_layer(&self, name: String) -> Option<u32> {
+        self.edit(|e| {
+            if !e.add_drawing_layer() {
+                return None;
+            }
+            let index = e.selected_drawing_layer();
+            let clean: String = name.trim().chars().take(60).collect();
+            if !clean.is_empty() {
+                e.rename_drawing_layer(index, &clean);
+            }
+            u32::try_from(index).ok()
+        })
+    }
+
+    /// Selects drawing layer `index`; whether it is there.
+    pub fn agent_select_layer(&self, index: u32) -> bool {
+        self.edit(|e| {
+            let i = index as usize;
+            if i >= e.drawing_layers().len() {
+                return false;
+            }
+            e.select_drawing_layer(i);
+            e.selected_drawing_layer() == i
+        })
+    }
+
+    /// Makes drawing layer `index` the drawing's fill reference (`on`), or none: a fill on any
+    /// other layer then finds its regions by that layer's lines (lines and colours apart).
+    pub fn agent_set_fill_reference(&self, index: u32, on: bool) -> bool {
+        self.edit(|e| {
+            let i = index as usize;
+            let Some(now) = e.drawing_layers().iter().find(|l| l.index == index).map(|l| l.fill_reference) else {
+                return false;
+            };
+            if now == on { true } else { e.toggle_layer_fill_reference(i) }
+        })
+    }
+
     /// Sets the size slider so the brush in hand is as near `px` pixels wide as its range allows;
     /// the size it gives, in pixels.
     pub fn agent_set_brush_px(&self, px: f32) -> f32 {
