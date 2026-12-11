@@ -323,7 +323,8 @@ object Characters {
             "rabbit" -> rabbit(p, x, y, s, colour ?: 0xF7F3EE, mood, flip)
             "bear" -> bear(p, x, y, s, colour ?: 0x9A6A44, mood, flip)
             "bird" -> bird(p, x, y, s, colour ?: 0x5BA8E0, mood, flip)
-            "fish" -> fish(p, x, y, s, colour ?: 0xF28B45, mood, flip)
+            // السمكات بلا لون مطلوب تتنوع ألوانها حسب موضعها
+            "fish" -> fish(p, x, y, s, colour ?: listOf(0xF28B45, 0xF5C842, 0x5AA9E6, 0xE86A8E)[kotlin.math.abs((x / 37f).toInt()) % 4], mood, flip)
             "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, mood = mood, flip = flip)
             "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, mood = mood, flip = flip)
             "adomi" -> adomi(p, x, y, s, mood)

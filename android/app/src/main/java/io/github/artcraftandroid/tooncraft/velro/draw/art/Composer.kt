@@ -27,7 +27,7 @@ object Composer {
         .replace(Regex("[\\u064B-\\u0652\\u0640]"), "")
         .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه')
         .replace(Regex("[^\\p{L}\\p{N}\\s#]"), " ")
-        .replace(Regex("رجل\\s+(ال)?ثلج"), "سنومان").replace("snow man", "snowman")
+        .replace(Regex("رجل\\s+(ال)?ثلج"), "سنومان").replace(Regex("تحت\\s+(ال)?(ماء|مي|مياه|بحر)"), "قاع").replace("snow man", "snowman")
 
     /** يزيل أدوات التعريف والعطف والجر الملتصقة: «والقطه» ← «قطه». */
     private fun stem(w: String): List<String> {
@@ -83,6 +83,7 @@ object Composer {
     )
     private val backdrops = mapOf(
         Backdrop.RIVER to listOf("نهر", "انهار", "شلال", "شلالات", "جدول", "ساقيه", "river", "waterfall", "stream", "creek"),
+        Backdrop.UNDERWATER to listOf("تحت الماء", "تحت_الماء", "قاع", "قاع البحر", "مرجان", "شعاب", "underwater", "seabed", "coral", "reef"),
         Backdrop.SEA to listOf("بحر", "شاطئ", "شاطي", "بحيره", "محيط", "sea", "beach", "ocean", "lake"),
         Backdrop.CITY to listOf("مدينه", "مدن", "شارع", "عماره", "عمارات", "city", "street", "town"),
         Backdrop.FOREST to listOf("غابه", "غابات", "forest", "woods", "jungle"),
@@ -171,7 +172,7 @@ object Composer {
         val bd = backdrop ?: Backdrop.MEADOW
         // الشتاء يتساقط فيه الثلج، والمطر لا يكون في الفضاء ولا داخل الغرفة
         if (bd == Backdrop.SNOW && weather == Weather.CLEAR) weather = Weather.SNOWFALL
-        if (bd == Backdrop.SPACE || bd == Backdrop.ROOM) weather = Weather.CLEAR
+        if (bd == Backdrop.SPACE || bd == Backdrop.ROOM || bd == Backdrop.UNDERWATER) weather = Weather.CLEAR
         return SceneSpec(bd, time, withMood, text.trim().take(40), seed, weather)
     }
 
@@ -214,14 +215,14 @@ object Composer {
         if (bd == null && items.isEmpty()) return null
         val b = bd ?: Backdrop.MEADOW
         if (b == Backdrop.SNOW && weather == Weather.CLEAR) weather = Weather.SNOWFALL
-        if (b == Backdrop.SPACE || b == Backdrop.ROOM) weather = Weather.CLEAR
+        if (b == Backdrop.SPACE || b == Backdrop.ROOM || b == Backdrop.UNDERWATER) weather = Weather.CLEAR
         return SceneSpec(b, time, items, fallbackTitle.take(40), seed, weather)
     }
 
     /** تعليمات للنموذج لكتابة وصف المشهد. */
     fun specPrompt(): String = """You choose the composition of a 2D anime-style picture. A drawing engine draws everything; you only pick from its library.
 Reply ONLY with lines, no other text:
-SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room|river> <day|sunset|night>
+SCENE <meadow|mountains|forest|sea|city|village|desert|snow|space|castle|plain|room|river|underwater> <day|sunset|night>
 WEATHER <clear|rain|snow>   (optional)
 ITEM <kind> [count 1-6] [colour #RRGGBB] [big|small] [happy|sad|surprised|angry|calm]
 Kinds: ${(characters.keys + props.keys).joinToString(" ")}
@@ -313,12 +314,13 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         for ((i, s) in actors.withIndex()) {
             val tx0 = if (n == 1) w * 0.5f else w * (0.28f + 0.44f * i / (n - 1).coerceAtLeast(1))
             val depth = if (st.floating) 0f else 0.55f + 0.25f * ((i % 2).toFloat())
-            val base = if (s.kind == "fish" && st.kind == Backdrop.SEA) st.horizon + (st.h * 0.78f - st.horizon) * (0.55f + 0.3f * (i % 2)) + 20f
+            val base = if (s.kind == "fish" && st.kind == Backdrop.UNDERWATER) st.h * (0.32f + 0.3f * ((i * 0.37f) % 1f)) + 40f
+            else if (s.kind == "fish" && st.kind == Backdrop.SEA) st.horizon + (st.h * 0.78f - st.horizon) * (0.55f + 0.3f * (i % 2)) + 20f
             else if (s.kind == "bird" && i > 0) st.horizon * (0.5f + 0.3f * p.rnd.nextFloat())
             else if (st.floating) st.h * 0.85f
             else st.baseAt(tx0, depth)
             val sizeK = when (s.kind) { "bird" -> 0.7f; "fish" -> 0.7f; "duck" -> 0.8f; "boy", "girl" -> 1.1f; else -> 1f }
-            var sc = (if (st.floating) 1.05f else st.scaleAt(base) * 1.05f) * sizeK * (if (n > 2) 0.8f else 1f)
+            var sc = (if (st.floating || st.kind == Backdrop.UNDERWATER) 1.05f else st.scaleAt(base) * 1.05f) * sizeK * (if (n > 2) 0.8f else 1f)
             if (s.big) sc *= 1.25f
             if (s.small) sc *= 0.7f
             var tx = tx0
@@ -374,7 +376,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
     )
     val backdropArabic = mapOf(
         Backdrop.MEADOW to "حديقة ومرج", Backdrop.MOUNTAINS to "جبال", Backdrop.FOREST to "غابة", Backdrop.SEA to "بحر وشاطئ", Backdrop.CITY to "مدينة",
-        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة", Backdrop.RIVER to "نهر وشلال",
+        Backdrop.VILLAGE to "قرية", Backdrop.DESERT to "صحراء", Backdrop.SNOW to "ثلج وشتاء", Backdrop.SPACE to "فضاء", Backdrop.CASTLE to "قلعة فوق جبل", Backdrop.PLAIN to "خلفية بسيطة", Backdrop.ROOM to "غرفة", Backdrop.RIVER to "نهر وشلال", Backdrop.UNDERWATER to "تحت الماء",
     )
     val timeArabic = mapOf(TimeOfDay.DAY to "نهار", TimeOfDay.SUNSET to "غروب", TimeOfDay.NIGHT to "ليل")
 

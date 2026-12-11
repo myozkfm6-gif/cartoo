@@ -8,7 +8,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** نوع الخلفية. */
-enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM, RIVER }
+enum class Backdrop { MEADOW, MOUNTAINS, FOREST, SEA, CITY, VILLAGE, DESERT, SNOW, SPACE, CASTLE, PLAIN, ROOM, RIVER, UNDERWATER }
 
 /** الطقس: صافٍ، أو مطر، أو ثلج يتساقط (يُرسم فوق كل شيء). */
 enum class Weather { CLEAR, RAIN, SNOWFALL }
@@ -51,6 +51,7 @@ object Backgrounds {
             Backdrop.SPACE -> space(p, pal, w, h)
             Backdrop.PLAIN -> plain(p, pal, w, h, time)
             Backdrop.ROOM -> room(p, pal, w, h, time)
+            Backdrop.UNDERWATER -> underwater(p, pal, w, h, time)
             else -> landscape(p, kind, pal, time, w, h, onPeak, weather)
         }
     }
@@ -652,5 +653,67 @@ object Backgrounds {
             p.ellipse(w * 0.42f, floor + (h - floor) * 0.62f, w * 0.2f, (h - floor) * 0.15f, fill = if (time == TimeOfDay.NIGHT) 0x96729F else 0xF2C7B4, wobble = 0.2f, n = 40)
         }
         return Stage(w, h, pal, time, Backdrop.ROOM, floor, { floor + 30f })
+    }
+
+    // ─────────────── تحت الماء ───────────────
+
+    /** قاع البحر: أحزمة ماء تغمق نحو العمق، أشعة ضوء من السطح، رمل وأعشاب بحرية ومرجان وفقاعات. */
+    private fun underwater(p: Pen, pal: Palette, w: Float, h: Float, time: TimeOfDay): Stage {
+        val night = time == TimeOfDay.NIGHT
+        val water = if (night) listOf(0x2B5D8C, 0x224E7A, 0x1B4068, 0x153356, 0x102844) else listOf(0x9BE3F4, 0x6FCBEA, 0x49B0DC, 0x3292C6, 0x2777AE)
+        val wp = pal.copy(sky = water)
+        val floor = h * 0.8f
+        p.named("الماء") { sky(p, wp, w, floor - 40f) }
+        // أشعة ضوء مائلة من السطح (أشكال مغلقة بلون أفتح)
+        p.named("أشعة الضوء") {
+            for (k in 0..2) {
+                val x0 = w * (0.18f + 0.3f * k) + (p.rnd.nextFloat() - 0.5f) * 40f
+                val ray = listOf(Pt(x0, -10f), Pt(x0 + 46f, -10f), Pt(x0 + 190f, floor + 30f), Pt(x0 + 100f, floor + 30f))
+                p.shape(ray, fill = null, colour = Palettes.mix(water[1], 0xFFFFFF, 0.25f), wobble = 0f, smooth = false)
+                p.fills.add(FillSeed(Palettes.mix(water[1], 0xFFFFFF, 0.3f), Pen.interiorPoints(ray), Float.MAX_VALUE, p.group, spread = true))
+            }
+        }
+        // الرمل
+        val sand = rolling(w, floor, 10f, p.rnd.nextFloat() * 6f)
+        p.named("الرمل") {
+            strip(p, sand, if (night) 0x8A7E62 else 0xEED9A4, if (night) 0x6A604A else 0xC9AE72, h)
+            repeat(8) {
+                val x = 20f + p.rnd.nextFloat() * (w - 40f); val y = interp(sand)(x) + 20f + p.rnd.nextFloat() * (h - floor - 30f)
+                p.line(listOf(Pt(x, y), Pt(x + 10f, y - 3f), Pt(x + 22f, y)), colour = if (night) 0x6A604A else 0xC9AE72, wobble = 0f, structural = false)
+            }
+        }
+        val g = interp(sand)
+        // مرجان: أصابع بيضاوية متداخلة
+        p.named("مرجان") {
+            for ((k, cx) in listOf(w * 0.24f, w * 0.8f).withIndex()) {
+                val base = g(cx) + 6f
+                val col = if (k == 0) (if (night) 0xB0607A else 0xF2829E) else (if (night) 0xB07A50 else 0xF4A259)
+                val line = Palettes.shade(col, 0.72f)
+                for ((dx, rot, len) in listOf(Triple(-30f, -0.45f, 52f), Triple(30f, 0.45f, 50f), Triple(-12f, -0.12f, 70f), Triple(14f, 0.15f, 62f))) {
+                    p.ellipse(cx + dx, base - len, 15f, len, fill = col, colour = line, rot = rot, wobble = 0.2f)
+                }
+            }
+        }
+        // أعشاب بحرية متموجة
+        p.named("أعشاب بحرية") {
+            for (k in 0 until 7) {
+                val x = w * (0.04f + 0.92f * k / 6f) + (p.rnd.nextFloat() - 0.5f) * 30f
+                if (x in (w * 0.38f)..(w * 0.62f)) continue
+                val tall = 120f + 100f * p.rnd.nextFloat()
+                val base = g(x) + 10f
+                val left = List(11) { i -> val t = i / 10f; Pt(x - 16f * (1f - t * 0.8f) + 16f * sin(t * 6f + k), base - tall * t) }
+                val right = List(11) { i -> val t = 1f - i / 10f; Pt(x + 16f * (1f - t * 0.8f) + 16f * sin(t * 6f + k), base - tall * t) }
+                p.shape(left + right, fill = if (night) 0x2F6B4E else 0x3FA65A, colour = if (night) 0x1F4A36 else 0x2B7A40, wobble = 0.2f)
+            }
+        }
+        // فقاعات (زخرفة)
+        p.named("فقاعات") {
+            repeat(16) {
+                val x = 30f + p.rnd.nextFloat() * (w - 60f); val y = 30f + p.rnd.nextFloat() * (floor - 120f)
+                val r = 4f + 7f * p.rnd.nextFloat()
+                p.line(Pen.resample(p.ellipsePts(x, y, r, r), true, 2f), colour = 0xE8F8FF, closed = true, wobble = 0f, structural = false)
+            }
+        }
+        return Stage(w, h, wp, time, Backdrop.UNDERWATER, floor - 40f, { x -> g(x) + 8f })
     }
 }
