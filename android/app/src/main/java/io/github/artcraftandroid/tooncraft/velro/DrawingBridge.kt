@@ -37,6 +37,12 @@ data class DrawReport(
  * كل ضربة خطوة تراجع واحدة في المحرك، فالتراجع العادي يعمل على رسم أدومي.
  */
 object DrawingBridge {
+    /**
+     * إيقاع الرسم: نصف سرعة النسخ السابقة (طلب المستخدم: «قلله 50% خليه طبيعي»). الخط الأطول يأخذ وقتاً
+     * أطول كما تتحرك يد الرسام، والتلوين ينتظر قليلاً بين النقرات. [AdomiPrefs.drawPace] يضاعف أو يقلل.
+     */
+    internal fun strokePause(points: Int): Long = ((10L + points / 5L).coerceAtMost(60L) * AdomiPrefs.drawPace).toLong()
+    internal fun fillPause(): Long = (28L * AdomiPrefs.drawPace).toLong()
     suspend fun run(
         vm: CanvasViewModel,
         model: PlanModel,
@@ -91,7 +97,7 @@ object DrawingBridge {
                     val out = stroke(ink)
                     if (out.ok) drawn++ else refused++
                     report(base + 0.7f / n * (k + 1) / plan.strokes.size, "رسم «${part.name}»: ضربة ${k + 1} من ${plan.strokes.size}")
-                    delay(16)
+                    delay(strokePause(ink.size))
                 }
                 done.add(plan)
             }
@@ -112,7 +118,7 @@ object DrawingBridge {
                     val (x, y) = shaper.toCanvas(f.x, f.y)
                     if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else { missed++; retryAt.add(x to y) }
                     report(0.85f + 0.13f * (k + 1) / fills.size, "تلوين ${k + 1} من ${fills.size}")
-                    delay(30)
+                    delay(fillPause())
                 }
                 // مراجعة قبل إعلان الاكتمال: كل تلوين لم يقع يُعاد مرة واحدة بإزاحة صغيرة (نقرة على حافة خط تُرفض)
                 if (retryAt.isNotEmpty()) {
@@ -169,7 +175,10 @@ object DrawingBridge {
             if (w < 16f || h < 16f) throw StudioException("أبعاد اللوحة غير صالحة (${w.toInt()}×${h.toInt()}).")
             val scale = w / 1000f
             report(0.04f, "أدومي يؤلف المشهد ويفصل الشخصيات عن الخلفية")
-            val layered = Composer.composeLayered(spec, 1000f, 1000f * h / w)
+            // حركة بوضعية وأدومي في المشهد: يُعاد رسم الشخصيات بوضعية جديدة في كل إطار (لا إزاحة فقط)
+            val posed = motion.pose != null && spec.items.any { it.kind == "adomi" }
+            val gridH = 1000f * h / w
+            val layered = Composer.composeLayered(if (posed) spec.copy(phase = 0f, animated = true) else spec, 1000f, gridH)
             if (layered.actors.groups.isEmpty()) throw StudioException("لا توجد شخصية في المشهد لتحريكها. اختر شخصية أو «صورة ثابتة».")
             control.checkpoint()
             val shaper = StrokeShaper(scale, spacing = (2.0f * scale).coerceIn(1.5f, 4f))
@@ -178,7 +187,8 @@ object DrawingBridge {
             val bgLines = addLayer("خلفية خطوط - $name".take(40))
             val fgColours = addLayer("شخصيات ألوان - $name".take(40))
             val fgLines = addLayer("شخصيات خطوط - $name".take(40))
-            val total = (layered.background.groups.sumOf { it.strokes.size } + layered.actors.groups.sumOf { it.strokes.size }).coerceAtLeast(1)
+            val frameCount = if (motion.frames > 0) motion.frames else 6
+            val total = (layered.background.groups.sumOf { it.strokes.size } + layered.actors.groups.sumOf { it.strokes.size } * (if (posed) frameCount else 1)).coerceAtLeast(1)
             var drawn = 0; var refused = 0; var filled = 0; var missed = 0
             suspend fun lines(comp: Composition, layer: UInt) {
                 selectLayer(layer)
@@ -193,7 +203,7 @@ object DrawingBridge {
                     if (ink.size < 2) { refused++; continue }
                     if (stroke(ink).ok) drawn++ else refused++
                     if ((drawn + refused) % 4 == 0) report(0.05f + 0.6f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
-                    delay(4)
+                    delay(strokePause(ink.size))
                 }
             }
             suspend fun colours(comp: Composition, ref: UInt, layer: UInt, from: Float) {
@@ -209,7 +219,7 @@ object DrawingBridge {
                         listOf(3f to 0f, -3f to 0f, 0f to 3f, 0f to -3f).any { (dx, dy) -> tap((x + dx * scale).coerceIn(0f, w - 1), (y + dy * scale).coerceIn(0f, h - 1)).ok }
                     if (ok) filled++ else missed++
                     if (k % 3 == 0) report(from + 0.08f * (k + 1) / comp.fills.size, "ألوّن «${f.group}»: ${k + 1} من ${comp.fills.size}")
-                    delay(6)
+                    delay(fillPause())
                 }
             }
             lines(layered.background, bgLines)
@@ -218,22 +228,40 @@ object DrawingBridge {
             colours(layered.background, bgLines, bgColours, 0.66f)
             colours(layered.actors, fgLines, fgColours, 0.75f)
             useTool(Tool.BRUSH)
-            // الإطارات: إزاحات عمودية بوحدات الشبكة (سالب = لأعلى)
-            val offsets = when (motion) {
-                Motion.BOUNCE -> listOf(0f, -10f, -24f, -30f, -24f, -10f)
-                else -> listOf(0f, -4f, -7f, -4f)
-            }
-            val fps = if (motion == Motion.BOUNCE) 8 else 6
+            val fps = motion.fps
             var frames = 1
-            for (k in 1 until offsets.size) {
-                control.checkpoint()
-                report(0.85f + 0.13f * k / offsets.size, "أصنع الإطار ${k + 1} من ${offsets.size}")
-                if (!duplicateHeld(1).ok) break
-                val dy = (offsets[k] - offsets[k - 1]) * scale
-                val a = moveLayer(fgLines, 0f, dy).ok
-                val b = moveLayer(fgColours, 0f, dy).ok
-                if (!a || !b) ErrorCenter.op("تعذر تحريك طبقات الشخصيات في الإطار ${k + 1}")
-                frames++
+            if (posed) {
+                // إطار بإطار حقيقي: نسخة من الرسمة، نمسح طبقتي الشخصيات فيها، ونرسم الوضعية التالية
+                for (k in 1 until frameCount) {
+                    control.checkpoint()
+                    report(0.5f + 0.48f * k / frameCount, "أرسم الإطار ${k + 1} من $frameCount")
+                    if (!duplicateHeld(1).ok) break
+                    clearLayer(fgLines); clearLayer(fgColours)
+                    val next = Composer.composeLayered(spec.copy(phase = k / frameCount.toFloat(), animated = true), 1000f, gridH).actors
+                    lines(next, fgLines)
+                    colours(next, fgLines, fgColours, 0.5f + 0.48f * k / frameCount)
+                    useTool(Tool.BRUSH)
+                    // المشي والركض: الشخصية تتقدم أيضاً (الإزاحة تُورث للنسخة التالية، فنضيف الفرق فقط)
+                    if ((motion == Motion.WALK || motion == Motion.RUN) && k < motion.shift.size) {
+                        val dx = (motion.shift[k].first - motion.shift[k - 1].first) * scale
+                        moveLayer(fgLines, dx, 0f); moveLayer(fgColours, dx, 0f)
+                    }
+                    frames++
+                }
+            } else {
+                // الإطارات: إزاحات بوحدات الشبكة (سالب = لأعلى/لليسار) للشخصيات فوق الخلفية الثابتة
+                val offsets = motion.shift.ifEmpty { listOf(0f to 0f, 0f to -4f, 0f to -7f, 0f to -4f) }
+                for (k in 1 until offsets.size) {
+                    control.checkpoint()
+                    report(0.85f + 0.13f * k / offsets.size, "أصنع الإطار ${k + 1} من ${offsets.size}")
+                    if (!duplicateHeld(1).ok) break
+                    val dx = (offsets[k].first - offsets[k - 1].first) * scale
+                    val dy = (offsets[k].second - offsets[k - 1].second) * scale
+                    val a = moveLayer(fgLines, dx, dy).ok
+                    val b = moveLayer(fgColours, dx, dy).ok
+                    if (!a || !b) ErrorCenter.op("تعذر تحريك طبقات الشخصيات في الإطار ${k + 1}")
+                    frames++
+                }
             }
             setFps(fps)
             goToFirstFrame()
@@ -304,7 +332,7 @@ object DrawingBridge {
                     progress.strokes = index
                     if ((drawn + refused) % 100 == 0) android.util.Log.i("VELRO", "art progress: ${drawn + refused}/$total")
                     if ((drawn + refused) % 4 == 0) report(0.05f + 0.7f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
-                    delay(4)
+                    delay(strokePause(ink.size))
                 }
             }
             if (drawn == 0) throw StudioException("رفض المحرك كل الخطوط ($refused). أعد فتح الاستوديو وحاول مرة ثانية.")
@@ -322,7 +350,7 @@ object DrawingBridge {
                     if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else { missed++; retryAt.add(x to y) }
                     progress.fills = k + 1
                     if (k % 3 == 0) report(0.76f + 0.22f * (k + 1) / comp.fills.size, "ألوّن «${f.group}»: ${k + 1} من ${comp.fills.size}")
-                    delay(6)
+                    delay(fillPause())
                 }
                 // مراجعة قبل إعلان الاكتمال: كل تلوين لم يقع يُعاد مرة واحدة بإزاحة صغيرة (نقرة على حافة خط تُرفض)
                 if (retryAt.isNotEmpty()) {

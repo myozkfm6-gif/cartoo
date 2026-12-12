@@ -4,10 +4,10 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** عنصر مطلوب في المشهد. [where]: "sky" أو "ground" أو null (حسب النوع). */
-data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY, val hair: Int? = null, val mirror: Boolean? = null)
+data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY, val hair: Int? = null, val mirror: Boolean? = null, val pose: Pose? = null)
 
 /** وصف المشهد: الخلفية، الوقت، والعناصر. */
-data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR, val paper: Int? = null, val dropDecor: Boolean = false)
+data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR, val paper: Int? = null, val dropDecor: Boolean = false, val phase: Float = 0f, val animated: Boolean = false, val study: String? = null, val studyColour: Int? = null)
 
 /** مجموعة ضربات وتلوينات مسماة (ترسم معاً ويُبلغ عنها كخطوة). */
 data class ArtGroup(val name: String, val strokes: List<ArtStroke>)
@@ -29,6 +29,8 @@ object Composer {
         .replace(Regex("[^\\p{L}\\p{N}\\s#]"), " ")
         .replace(Regex("رجل\\s+(ال)?ثلج"), "سنومان").replace(Regex("تحت\\s+(ال)?(ماء|مي|مياه|بحر)"), "قاع").replace("snow man", "snowman")
         .replace(Regex("(طائره|طياره)\\s+(ورقيه|ورق|الورق)"), "طائرهورقيه")
+        // «بطريقة» (أسلوب) ليست «بطريق» (البطريق)
+        .replace(Regex("(^|\\s)(ب|و)?(طريقه|طريقة)(?=\\s|$)"), "$1اسلوب")
         .replace(Regex("(^|\\s)(ب|و|ال|بال|وال)?(طائره|طياره|طيارات|طائرات)(?=\\s|$)"), "$1airplane")
 
     /** يزيل أدوات التعريف والعطف والجر الملتصقة: «والقطه» ← «قطه». */
@@ -95,6 +97,35 @@ object Composer {
         "airplane" to listOf("airplane", "plane", "aeroplane", "jet"),
         "cloud" to listOf("غيمه", "غيوم", "سحاب", "سحابه", "cloud", "clouds"),
     )
+    /** طلبات الدراسة: تُرسم على ورقة بيضاء بخطوات البناء بدل مشهد كامل. */
+    private val studyWords = linkedMapOf(
+        "study_walk" to listOf("دوره_مشي", "walkcycle", "walk_cycle"),
+        "study_run" to listOf("دوره_ركض", "runcycle", "run_cycle"),
+        "study_sheet" to listOf("ورقه_شخصيه", "modelsheet", "model_sheet", "وضعيات", "poses", "turnaround"),
+        "study_expressions" to listOf("تعابير", "تعبيرات", "انفعالات", "expressions", "expression"),
+        "study_mouths" to listOf("فم", "افواه", "شفايف", "شفاه", "مخارج", "mouth", "mouths", "lips", "lipsync", "visemes"),
+        "study_eye" to listOf("عين", "عيون", "عينين", "عيني", "eye", "eyes"),
+        "study_nose" to listOf("انف", "خشم", "nose", "noses"),
+        "study_hand" to listOf("يد", "ايد", "كف", "اصابع", "ايدين", "يدين", "hand", "hands"),
+        "study_head" to listOf("راس", "رأس", "جمجمه", "لوميس", "head", "loomis", "skull"),
+        "study_face" to listOf("وجه", "وجوه", "ملامح", "face", "faces"),
+        "study_perspective" to listOf("منظور", "تلاشي", "perspective", "vanishing"),
+        "study_shapes" to listOf("اشكال", "اشكال_اساسيه", "shapes"),
+        "study_circle" to listOf("دائره", "دايره", "circle"),
+        "study_square" to listOf("مربع", "square"),
+        "study_triangle" to listOf("مثلث", "triangle"),
+        "study_line" to listOf("خط", "منحني", "line", "curve"),
+    )
+
+    /** نوع الدراسة المطلوب من النص (أو null). */
+    fun studyOf(text: String): String? {
+        val t = norm(text).replace(Regex("دوره\\s+(ال)?مشي|دورات\\s+(ال)?مشي"), "دوره_مشي").replace(Regex("دوره\\s+(ال)?ركض"), "دوره_ركض")
+            .replace(Regex("walk\\s+cycle"), "walkcycle").replace(Regex("run\\s+cycle"), "runcycle").replace(Regex("model\\s+sheet"), "modelsheet")
+            .replace(Regex("ورقه\\s+(ال)?شخصيه"), "ورقه_شخصيه").replace(Regex("اشكال\\s+(ال)?اساسيه"), "اشكال_اساسيه")
+        val toks = t.split(Regex("\\s+")).filter { it.isNotBlank() }.map { stem(it) }
+        return studyWords.entries.firstOrNull { (_, l) -> toks.any { v -> v.any { it in l } } }?.key
+    }
+
     private val backdrops = mapOf(
         Backdrop.RIVER to listOf("نهر", "انهار", "شلال", "شلالات", "جدول", "ساقيه", "river", "waterfall", "stream", "creek"),
         Backdrop.UNDERWATER to listOf("تحت الماء", "تحت_الماء", "قاع", "قاع البحر", "مرجان", "شعاب", "underwater", "seabed", "coral", "reef"),
@@ -133,10 +164,29 @@ object Composer {
         Mood.CALM to listOf("هادئ", "هادي", "نايم", "calm", "sleepy"),
         Mood.HAPPY to listOf("سعيد", "فرحان", "فرحانه", "مرح", "مرحه", "يضحك", "مبتسم", "happy", "smiling", "cheerful", "cute", "لطيف", "لطيفه"),
     )
+    /** أفعال الوضعيات: «أدومي ياكل»، «ولد نايم»، «يرقص». */
+    val poses = linkedMapOf(
+        Pose.SLEEP to listOf("نايم", "نائم", "ينام", "نوم", "نايمه", "نائمه", "تنام", "sleep", "sleeping", "asleep"),
+        Pose.EAT to listOf("ياكل", "يأكل", "ياكله", "تاكل", "اكل", "ياكلون", "طعام", "اكله", "يتغدى", "يتعشى", "يفطر", "eat", "eating", "lunch", "dinner"),
+        Pose.READ to listOf("يقرا", "يقرأ", "تقرا", "قراءه", "يدرس", "read", "reading", "book", "كتاب"),
+        Pose.SIT to listOf("قاعد", "قاعده", "جالس", "جالسه", "يجلس", "تجلس", "كرسي", "sit", "sitting", "seated", "chair"),
+        Pose.DANCE to listOf("يرقص", "ترقص", "رقص", "رقصه", "يرقصون", "dance", "dancing"),
+        Pose.RUN to listOf("يركض", "تركض", "ركض", "يركظ", "ركظ", "يجري", "run", "running"),
+        Pose.WALK to listOf("يمشي", "تمشي", "مشي", "يتمشى", "يتمشا", "walk", "walking"),
+        Pose.JUMP to listOf("يقفز", "تقفز", "قفز", "يطفر", "jump", "jumping"),
+        Pose.THINK to listOf("يفكر", "تفكر", "تفكير", "يفكر", "think", "thinking", "wondering"),
+        Pose.LAUGH to listOf("يضحك", "تضحك", "ضحك", "ضحكه", "يكركر", "laugh", "laughing"),
+        Pose.SING to listOf("يغني", "تغني", "غناء", "اغنيه", "يغنى", "sing", "singing"),
+        Pose.DRAW to listOf("يرسم", "ترسم", "رسام", "يلون", "painting", "drawing", "artist"),
+        Pose.WAVE to listOf("يلوح", "تلوح", "يسلم", "تسلم", "يأشر", "يؤشر", "wave", "waving", "hello", "greeting"),
+        Pose.SAD to listOf("يبكي", "تبكي", "بكاء", "cry", "crying"),
+        Pose.ANGRY to listOf("معصب", "معصبه", "يعصب", "زعلان"),
+        Pose.SURPRISED to listOf("مصدوم", "مندهش", "انصدم"),
+    )
     private val numbers = mapOf("اثنين" to 2, "اثنان" to 2, "ثنين" to 2, "زوج" to 2, "two" to 2, "ثلاث" to 3, "ثلاثه" to 3, "three" to 3, "اربع" to 4, "اربعه" to 4, "four" to 4, "خمس" to 5, "خمسه" to 5, "five" to 5, "كثير" to 4, "مجموعه" to 3, "many" to 4)
 
     /** هل يعرف المؤلف شيئاً في الطلب؟ (شخصية، شيء، أو خلفية) */
-    fun understands(text: String): Boolean = parse(text).let { it.items.isNotEmpty() || it.backdrop != Backdrop.MEADOW || mentionsBackdrop(text) || words(text).any { w -> generics.values.any { w in it } } }
+    fun understands(text: String): Boolean = parse(text).let { it.study != null || it.items.isNotEmpty() || it.backdrop != Backdrop.MEADOW || mentionsBackdrop(text) || words(text).any { w -> generics.values.any { w in it } } }
 
     private fun mentionsBackdrop(text: String): Boolean = words(text).any { w -> backdrops.values.any { l -> l.contains(w) } }
 
@@ -149,6 +199,7 @@ object Composer {
         var time = TimeOfDay.DAY
         var weather = Weather.CLEAR
         var mood = Mood.HAPPY
+        var pose: Pose? = null
         val items = LinkedHashMap<String, ItemSpec>()
         var pendingCount = 1
         var pendingColour: Int? = null
@@ -162,6 +213,7 @@ object Composer {
             times.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { time = it.key }
             weathers.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { weather = it.key }
             moods.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { mood = it.key }
+            if (pose == null || pose == Pose.SIT) poses.entries.firstOrNull { (_, l) -> variants.any { it in l } }?.let { pose = it.key }
             if (variants.any { it in setOf("كبير", "كبيره", "ضخم", "عملاق", "big", "huge", "giant") }) big = true
             if (variants.any { it in setOf("صغير", "صغيره", "صغار", "small", "little", "tiny") }) small = true
             val colour = variants.firstNotNullOfOrNull { Palettes.named[it] }
@@ -214,12 +266,23 @@ object Composer {
         if ("mushroom" in items && backdrop == null) backdrop = Backdrop.FOREST
         if ("umbrella" in items && weather == Weather.CLEAR) weather = Weather.RAIN
         if ("star" in items && time == TimeOfDay.DAY && backdrop != Backdrop.SPACE) time = TimeOfDay.NIGHT
-        val withMood = items.values.map { if (it.kind in characters) it.copy(mood = mood) else it }
+        // فعل بلا شخصية («ارسم نايم») ← أدومي هو من يفعله
+        if (pose != null && items.keys.none { it in characters }) items["adomi"] = ItemSpec("adomi")
+        val withMood = items.values.map { if (it.kind in characters) it.copy(mood = mood, pose = pose) else it }
         // «ارسم نفسك»: أدومي وحده على خلفية بسيطة كما في صورته المرجعية
-        val bd = backdrop ?: if (items.keys == setOf("adomi")) Backdrop.PLAIN else Backdrop.MEADOW
+        val bd = backdrop ?: if (items.keys == setOf("adomi") && pose == null) Backdrop.PLAIN
+            else if (pose in setOf(Pose.SLEEP, Pose.EAT, Pose.READ, Pose.SIT, Pose.DRAW, Pose.SING) && items.keys.any { it in characters }) Backdrop.ROOM else Backdrop.MEADOW
         // الشتاء يتساقط فيه الثلج، والمطر لا يكون في الفضاء ولا داخل الغرفة
         if (bd == Backdrop.SNOW && weather == Weather.CLEAR) weather = Weather.SNOWFALL
         if (bd == Backdrop.SPACE || bd == Backdrop.ROOM || bd == Backdrop.UNDERWATER) weather = Weather.CLEAR
+        // «ارسم العين» / «دورة مشي» / «ورقة تعابير»: دراسة على ورقة بيضاء. الدراسات التي موضوعها أدومي تقبل وجوده في الطلب،
+        // وغيرها لا تُختار إلا حين لا يوجد في الطلب شخصية ولا شيء («قطة بعيون زرق» تبقى قطة).
+        val study = studyOf(text)
+        val adomiStudy = study in setOf("study_walk", "study_run", "study_sheet", "study_expressions")
+        if (study != null && (items.isEmpty() || (adomiStudy && items.keys.all { it == "adomi" }) || study == "study_sheet" || (backdrop == null && items.keys.all { it == "adomi" } && pose == null))) {
+            val colour = toks.firstNotNullOfOrNull { w -> stem(w).firstNotNullOfOrNull { Palettes.named[it] } }
+            return SceneSpec(Backdrop.PLAIN, TimeOfDay.DAY, emptyList(), text.trim().take(40), seed, paper = 0xFFFFFF, study = study, studyColour = colour)
+        }
         return SceneSpec(bd, time, withMood, text.trim().take(40), seed, weather)
     }
 
@@ -293,15 +356,16 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         val res = FillResolver(width, height)
         res.draw(strokes)
         val (fills, skipped) = res.resolve(seeds)
-        val pockets = res.pockets(seeds = seeds)
+        val pockets = res.pockets(minArea = 6f, seeds = seeds)
         return Layered(bg, Composition(spec.title, groupsOf(strokes), fills + pockets, skipped, spec))
     }
 
     private fun finish(spec: SceneSpec, pen: Pen): Composition {
         val res = FillResolver(pen.width, pen.height)
-        res.draw(pen.strokes)
+        // خطوط الإرشاد الزرقاء في الدراسات لا تحبس التلوين
+        res.draw(if (spec.study != null) pen.strokes.filter { it.colour != Studies.GUIDE } else pen.strokes)
         val (fills, skipped) = res.resolve(pen.fills)
-        val pockets = res.pockets(seeds = pen.fills)
+        val pockets = res.pockets(minArea = 6f, seeds = pen.fills)
         return Composition(spec.title, groupsOf(pen.strokes), fills + pockets, skipped, spec)
     }
 
@@ -314,8 +378,13 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         return groups
     }
 
+    private var phase = 0f
+    private var animated = false
+
     private fun draw(spec: SceneSpec, width: Float, height: Float): Pen {
+        phase = spec.phase; animated = spec.animated
         val pen = Pen(width, height, spec.seed)
+        spec.study?.let { Studies.draw(pen, it, width, height, spec.studyColour); return pen }
         // قوس قزح يُرسم مع السماء قبل الجبال
         val castle = spec.items.firstOrNull { it.kind == "castle" }
         val stage = Backgrounds.draw(pen, spec.backdrop, spec.time,
@@ -341,7 +410,21 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             pen.strokes.clear(); pen.strokes.addAll(kept)
             pen.actorStrokes.clear(); pen.actorStrokes.addAll(ranges)
         }
+        inkOutlines(pen)
         return pen
+    }
+
+    /**
+     * الخطوط الخارجية بالأسود (أسلوب الكرتون التلفزيوني): كل خط بنية ملوّن يصير أسود، إلا «الفواصل الخفية»
+     * التي لونها لون التلوين نفسه (حدود طبقات السماء، توهج الشمس، الخدود، لمعات العين). الخطوط الزخرفية
+     * (العشب، تموج الماء، المطر) تبقى بألوانها.
+     */
+    fun inkOutlines(pen: Pen) {
+        val fillColours = pen.fills.map { it.colour }.toHashSet()
+        for (i in pen.strokes.indices) {
+            val s = pen.strokes[i]
+            if (s.structural && s.colour != Pen.INK && s.colour !in fillColours) pen.strokes[i] = s.copy(colour = Pen.INK)
+        }
     }
 
     private fun drawSkyItem(p: Pen, st: Stage, it: ItemSpec) {
@@ -391,7 +474,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             val depth = when (s.kind) { "house", "castle", "pine", "tree" -> 0.08f + 0.18f * p.rnd.nextFloat(); "boat" -> 0f; else -> 0.35f + 0.45f * p.rnd.nextFloat() }
             val base = if (s.kind == "boat" && st.kind == Backdrop.SEA) st.horizon + 50f + 30f * p.rnd.nextFloat()
                 else if (s.kind == "boat" && st.kind == Backdrop.LAKE) st.horizon + 70f + 30f * p.rnd.nextFloat() else if (st.floating) st.h * (0.35f + 0.4f * p.rnd.nextFloat()) else st.baseAt(tx, depth)
-            var sc = st.scaleAt(base) * when (s.kind) { "house" -> 0.95f; "tree", "pine" -> 1.05f; "car" -> 0.75f; "flower" -> 1.6f; "boat" -> 0.7f; "rock" -> 0.8f; "fence" -> 0.9f; "heart", "apple" -> 0.9f; "ball" -> 0.8f; "cake" -> 0.9f; "pyramid" -> 1f; "cactus" -> 0.9f; "bush" -> 0.9f; else -> 1f }
+            var sc = st.scaleAt(base) * when (s.kind) { "house" -> 0.95f; "tree", "pine" -> 1.05f; "car" -> 0.75f; "flower" -> 1.6f; "boat" -> 0.7f; "rock" -> 0.8f; "fence" -> 0.9f; "heart", "apple" -> 0.9f; "ball" -> 0.8f; "cake" -> 0.9f; "pyramid" -> 2.2f; "cactus" -> 0.9f; "bush" -> 0.9f; else -> 1f }
             if (s.big) sc *= 1.35f
             if (s.small) sc *= 0.7f
             placed.add(Placed(s, tx, base, sc, i % 2 == 1, 70f * sc))
@@ -412,7 +495,10 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             if (s.big) sc *= 1.25f
             if (s.small) sc *= 0.7f
             // صورة أدومي الذاتية: يملأ ارتفاع اللوحة تقريباً
-            if (s.kind == "adomi" && n == 1 && st.kind == Backdrop.PLAIN) sc = (base - 20f) / 370f * (if (s.small) 0.7f else 1f)
+            val tall = AdomiRig.heightOf(s.pose ?: Pose.STAND)
+            if (s.kind == "adomi" && n == 1 && st.kind == Backdrop.PLAIN) sc = (base - 20f) / tall * (if (s.small) 0.7f else 1f)
+            // أدومي بوضعية فيها سرير أو طاولة أو حامل رسم: أعرض، فلا يخرج من اللوحة
+            if (s.kind == "adomi" && s.pose in setOf(Pose.SLEEP, Pose.EAT, Pose.DRAW)) sc = minOf(sc, w * (if (n == 1) 0.78f else 0.45f) / (600f * 0.74f), (base - 20f) / tall)
             var tx = tx0
             val hw = 75f * sc
             var tries = 0
@@ -457,7 +543,7 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             "fence" -> Props.fence(p, x, y, sc)
             "cactus" -> Props.cactus(p, x, y, sc)
             "pyramid" -> Props.pyramid(p, x, y, sc, pal)
-            else -> Characters.draw(p, s.kind, x, y, sc, s.colour, s.mood, pl.flip, s.hair)
+            else -> Characters.draw(p, s.kind, x, y, sc, s.colour, s.mood, pl.flip, s.hair, s.pose, phase, animated)
         }
     }
 
@@ -476,14 +562,27 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
 
     /** وصف عربي قصير للمشهد: «قطة وبيت — حديقة ومرج، نهار». */
     fun describe(spec: SceneSpec): String {
-        val things = spec.items.joinToString(" و") { (if (it.count > 1) "${it.count} " else "") + (arabic[it.kind] ?: it.kind) }
+        spec.study?.let { return (Studies.arabic[it] ?: it) + " — ورقة بيضاء" }
+        val things = spec.items.joinToString(" و") { (if (it.count > 1) "${it.count} " else "") + (arabic[it.kind] ?: it.kind) + (it.pose?.let { p -> " (${p.ar})" } ?: "") }
         val where = (backdropArabic[spec.backdrop] ?: "") + "، " + (timeArabic[spec.time] ?: "") + when (spec.weather) { Weather.RAIN -> "، مطر"; Weather.SNOWFALL -> "، ثلج يتساقط"; else -> "" }
         return if (things.isBlank()) where else "$things — $where"
     }
 
+    /** ما يعرف أدومي رسمه بلا مزود: يُعرض حين يُطلب شيء لا تعرفه المكتبة، بدل رسم حديقة عشوائية. */
+    fun capabilities(): String {
+        val chars = characters.keys.mapNotNull { arabic[it] }.joinToString("، ")
+        val things = props.keys.mapNotNull { arabic[it] }.joinToString("، ")
+        val places = backdropArabic.values.joinToString("، ")
+        val acts = Pose.entries.filter { it != Pose.STAND }.joinToString("، ") { it.ar }
+        val studies = Studies.arabic.values.joinToString("، ")
+        return "أعرف أرسم بدون مزود:\n• الشخصيات: $chars\n• الأشياء: $things\n• الأماكن: $places\n• أفعال أدومي: $acts\n• الدراسات على ورقة بيضاء: $studies"
+    }
+
     /** كلمات الطلب التي لم يتعرف عليها المؤلف (لإخبار المستخدم بصدق بما لم يُرسم). */
     fun unknownWords(text: String): List<String> {
-        val skip = setOf("ارسم", "ارسمي", "ارسملي", "لي", "في", "مع", "على", "فوق", "تحت", "جنب", "من", "الى", "عند", "يكون", "يكون", "وحده", "واحد", "كرتوني", "كرتونيه", "كرتون", "لطيف", "لطيفه", "حلو", "حلوه", "جميل", "جميله", "مرح", "مرحه", "صوره", "رسمه", "مشهد", "خلفيه", "انمي", "اسلوب", "بأسلوب", "draw", "a", "an", "the", "with", "in", "on", "and", "of", "cute", "cartoon", "anime", "style", "scene")
+        val skip = setOf("ارسم", "ارسمي", "ارسملي", "لي", "في", "مع", "على", "فوق", "تحت", "جنب", "من", "الى", "عند", "يكون", "يكون", "وحده", "واحد", "كرتوني", "كرتونيه", "كرتون", "لطيف", "لطيفه", "حلو", "حلوه", "جميل", "جميله", "مرح", "مرحه", "صوره", "رسمه", "مشهد", "خلفيه", "انمي", "اسلوب", "بأسلوب", "draw", "a", "an", "the", "with", "in", "on", "and", "of", "cute", "cartoon", "anime", "style", "scene",
+            "بين", "بال", "ويا", "وياه", "فريم", "فريمات", "باي", "frame", "by", "متحرك", "متحركه", "تحريك", "حركه", "انيميشن", "انميشن", "كاريكاتير", "مضحك", "مضحكه", "بسيط", "مفصل", "سينمائي",
+            "للكلام", "كلام", "بنقطتين", "نقطتين", "اساسيه", "الاساسيه", "اسلوب", "بالليل", "ينزل", "يتساقط", "ويتنفس", "يتنفس", "خطوات", "بخطوات", "دراسه", "شخصيه", "دوره", "ورقه", "طريقه", "مخارج", "ادم", "وقت", "ساعه", "يوم").map { norm(it).trim() }.toSet()
         val toks = norm(text).split(Regex("\\s+")).filter { it.length > 2 && it !in skip }
         return toks.filter { t -> !understands(t) && Palettes.named.keys.none { it in stem(t) } && numbers.keys.none { it in stem(t) } && stem(t).none { it in skip } }
             .filter { t -> listOf(times.values, moods.values, weathers.values).flatten().flatten().none { it in stem(t) } && stem(t).none { it in setOf("كبير", "كبيره", "صغير", "صغيره", "ضخم", "عملاق", "big", "small") } }

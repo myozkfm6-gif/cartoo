@@ -207,6 +207,8 @@ fun ProjectsScreen(vm: CanvasViewModel) {
     var renaming by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirmDelete by remember { mutableStateOf<DeletePrompt?>(null) }
     var exportDamaged by remember { mutableStateOf<String?>(null) }
+    // ڤيلرو: زر الحذف الواضح (اختيار مشاريع أو حذف الكل)
+    var deleteMenu by remember { mutableStateOf(false) }
     // a cell being dragged: where the finger is (in the cells' content), and the held cell
     var dragAt by remember { mutableStateOf<Offset?>(null) }
     var dragItem by remember { mutableStateOf<LibraryItem?>(null) }
@@ -249,7 +251,7 @@ fun ProjectsScreen(vm: CanvasViewModel) {
         val h = maxHeight.value
         val top = 0f
         val bottomInset = 0f
-        val modal = sheet || confirmDelete != null || vm.message != null || exportDamaged != null || lib.importing()
+        val modal = sheet || deleteMenu || confirmDelete != null || vm.message != null || exportDamaged != null || lib.importing()
         val covered = modal || popover != null || vm.damaged != null
         val xs = headerPositions(w)
         val widths = headerTextWidths()
@@ -387,6 +389,13 @@ fun ProjectsScreen(vm: CanvasViewModel) {
             }
         }
 
+        // ڤيلرو: «🗑 حذف» في يسار الرأس — يختار مشاريع للحذف أو يحذف كل ما في هذا المجلد بعد تأكيد
+        if (!view.selecting && view.items.isNotEmpty()) At(z.inset, top, 96f, z.header) {
+            Box(Modifier.fillMaxSize().clickable(enabled = !modal) { deleteMenu = true }, contentAlignment = Alignment.Center) {
+                Text("🗑 حذف", color = rgb(0xE0453Au), fontSize = units(z.headerTextSize), fontFamily = Look.family, maxLines = 1, softWrap = false)
+            }
+        }
+
         // the title, or the open folder's name with its back chevron
         val titleMid = top + z.titleMid
         if (view.inFolder) {
@@ -439,8 +448,22 @@ fun ProjectsScreen(vm: CanvasViewModel) {
             }
             Alert(w, h, title, "", emptyList()) {}
         }
+        if (deleteMenu) {
+            Alert(w, h, "حذف المشاريع", "اختر مشروعاً أو أكثر ثم اضغط Delete في الشريط السفلي، أو احذف كل ما في هذه الصفحة (${view.items.size} عنصر).",
+                listOf("إلغاء" to false, "اختيار مشاريع" to false, "حذف الكل" to true)) { i ->
+                deleteMenu = false
+                when (i) {
+                    1 -> { lib.setSelecting(true); vm.changed() }
+                    2 -> confirmDelete = DeletePrompt(
+                        "حذف كل المشاريع؟",
+                        "سيُحذف ${view.items.size} عنصر نهائياً، ومعها كل ما في المجلدات. لا يمكن التراجع عن هذا. صدّر ما تريد الاحتفاظ به أولاً.",
+                        view.items.map { it.id },
+                    )
+                }
+            }
+        }
         confirmDelete?.let { ask ->
-            Alert(w, h, ask.title, ask.message, listOf("Cancel" to false, "Delete" to true)) { i ->
+            Alert(w, h, ask.title, ask.message, listOf("إلغاء" to false, "حذف" to true)) { i ->
                 confirmDelete = null
                 if (i == 1) vm.deleteItems(ask.ids)
             }

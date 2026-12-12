@@ -142,6 +142,10 @@ class StudioCommands(private val vm: CanvasViewModel) {
     suspend fun moveLayer(index: UInt, dx: Float, dy: Float): CommandResult =
         result(main { s.agentMoveLayer(index, dx, dy).also { vm.changed() } }, "تحريك الطبقة $index بمقدار ${dx.toInt()},${dy.toInt()}")
 
+    /** يمسح طبقة الرسم [index] في الإطار الحالي فقط (لإعادة رسم وضعية جديدة على نسخة الإطار). */
+    suspend fun clearLayer(index: UInt): CommandResult =
+        result(main { s.agentClearLayer(index).also { vm.changed() } }, "مسح الطبقة $index في الإطار الحالي")
+
     suspend fun setFps(fps: Int) { main { s.setFps(fps.coerceIn(1, 60).toUInt()); vm.changed() } }
     suspend fun goToFirstFrame() { main { s.goToFrame(0u); vm.changed() } }
 

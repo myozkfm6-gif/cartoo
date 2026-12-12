@@ -66,10 +66,15 @@ object AdomiPrefs {
         ed.apply()
     }
 
-    /** بطاقة خيارات الرسم قبل كل رسم (الافتراضي: تظهر). */
+    /** بطاقة خيارات الرسم قبل كل رسم دائماً؟ الافتراضي لا: تظهر فقط لما يطلبها المستخدم («بطاقة»، «خيارات»). */
     var drawCard: Boolean
-        get() = sp.getBoolean("draw_card", true)
-        set(v) = sp.edit().putBoolean("draw_card", v).apply()
+        get() = sp.getBoolean("draw_card_always", false)
+        set(v) = sp.edit().putBoolean("draw_card_always", v).apply()
+
+    /** مضاعف إيقاع الرسم: 1 طبيعي، 0.5 أسرع، 2 أبطأ. */
+    var drawPace: Float
+        get() = sp.getFloat("draw_pace", 1f)
+        set(v) = sp.edit().putFloat("draw_pace", v.coerceIn(0.25f, 4f)).apply()
 
     /** حجم خط الرسم الذاتي بالبكسل (الافتراضي 8 كما طلب المستخدم). */
     var lineSize: Float

@@ -193,6 +193,17 @@ fun ModelSettingsPanel(onBack: () -> Unit) {
                 }
                 Switch(checked = arabicStudio, onCheckedChange = { arabicStudio = it; AdomiPrefs.studioArabic = it })
             }
+            var cardAlways by remember { mutableStateOf(AdomiPrefs.drawCard) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("اعرض بطاقة خيارات الرسم دائماً", style = MaterialTheme.typography.bodyLarge)
+                    Text("معطّل: أدومي يفهم الخيارات من جملتك (فريم باي فريم، كاريكاتير...)، والبطاقة تظهر فقط إذا كتبت «خيارات» أو «بطاقة»", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = cardAlways, onCheckedChange = { cardAlways = it; AdomiPrefs.drawCard = it })
+            }
+            var pace by remember { mutableStateOf(AdomiPrefs.drawPace) }
+            Text("سرعة رسم أدومي: " + when { pace <= 0.6f -> "سريع"; pace <= 1.3f -> "طبيعي"; pace <= 2.2f -> "هادئ"; else -> "بطيء جداً" } + " (×${"%.1f".format(pace)} من الوقت)", style = MaterialTheme.typography.bodyMedium)
+            Slider(value = pace, onValueChange = { pace = (kotlin.math.round(it * 4f) / 4f); AdomiPrefs.drawPace = pace }, valueRange = 0.5f..3f, steps = 9)
             Row(androidx.compose.ui.Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { save(); status = "تم الحفظ." }) { Text("حفظ") }
                 OutlinedButton(enabled = !testing, onClick = {

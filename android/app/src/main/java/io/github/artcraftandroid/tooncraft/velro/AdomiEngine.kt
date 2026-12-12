@@ -37,9 +37,13 @@ object AdomiEngine {
     data class DrawCard(val cid: String, val subject: String?, val images: List<Uri>, val understood: String)
     var drawCard by mutableStateOf<DrawCard?>(null); private set
 
-    /** يعرض بطاقة الخيارات قبل الرسم (أو يرسم مباشرة إن عطّلها المستخدم). */
+    /**
+     * يرسم مباشرة بما فهمه من الجملة (الحركة فريم باي فريم، الأسلوب، الاتجاه، المقاس)، ويعرض البطاقة فقط
+     * لما يطلبها المستخدم («بطاقة»، «خيارات») أو إن فعّلها دائماً من الإعدادات.
+     */
     private fun requestDraw(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
-        if (!AdomiPrefs.drawCard || studio == null) { startDrawing(ctx, cid, subject, images); return }
+        val Opt = io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions
+        if (studio == null || !(AdomiPrefs.drawCard || Opt.wantsCard(subject))) { startDrawing(ctx, cid, subject, images, opts = Opt.fromText(subject)); return }
         val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
         val understood = if (subject != null && Art.understands(subject)) Art.describe(Art.parse(subject)) else subject ?: "ما اتفقنا عليه"
         drawCard = DrawCard(cid, subject, images, understood)
@@ -163,6 +167,7 @@ object AdomiEngine {
     private fun norm(s: String) = s.replace(Regex("[\\u064B-\\u0652\\u0640]"), "").replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').trim()
 
     private val startDraw = Regex("^(ابدا|ابدي|باشر)\\s*(ال)?رسم")
+    private val animateDraw = Regex("^(حرك|حركلي|حرك لي|سوي|سويلي|سوي لي|اعمل|اعملي|animate|draw)\\s+(.+)")
     private val directDraw = Regex("^(?:(?:افتح|روح|شغل|ادخل|دز)\\s+.{0,30}?\\s+)?و?(?:ارسم|ارسمي|ارسملي|ارسم لي)\\s+(.+)")
 
     fun send(ctx: Context, rawText: String, images: List<Uri>) {
@@ -198,7 +203,14 @@ object AdomiEngine {
         if (wantsStart && drawCard?.cid == cid) { startCard(ctx, io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions()); return }
         drawCard?.let { if (it.cid == cid) drawCard = null }
         val direct = directDraw.find(n)
-        val subject = if (wantsStart) null else direct?.groupValues?.get(1)?.trim()
+        // «حرك ادومي يرقص» / «سوي ادومي ياكل فريم باي فريم»: يُعد طلب رسم إذا فهمه أدومي أو طلب فيه تحريك
+        val animate = if (direct == null) animateDraw.find(n)?.let { m ->
+            val rest = m.groupValues[2].trim()
+            val moving = m.groupValues[1].startsWith("حرك") || m.groupValues[1] == "animate"
+            rest.takeIf { io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions.wantsAnimation(it) || io.github.artcraftandroid.tooncraft.velro.draw.art.Composer.understands(it) }
+                ?.let { if (moving && !io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions.wantsAnimation(it)) "$it متحرك" else it }
+        } else null
+        val subject = if (wantsStart) null else direct?.groupValues?.get(1)?.trim() ?: animate
         if (wantsStart || !subject.isNullOrBlank()) requestDraw(ctx, cid, subject, images)
         else startChat(ctx, cid, text, images)
     }
@@ -373,16 +385,25 @@ object AdomiEngine {
                         if (request.isBlank()) request = subject ?: "a cute cartoon character"
                     }
                     control.checkpoint()
-                    // 2) النموذج يختار من مكتبة أدومي (رد قصير من أسطر بسيطة لا ينكسر مثل JSON)
+                    // 2) النموذج يختار من مكتبة أدومي (رد قصير من أسطر بسيطة لا ينكسر مثل JSON)، فقط للمحادثة أو الصور.
+                    // موضوع صريح لا تعرفه المكتبة («العين»، «ديناصور»): لا نستبدله بحديقة وقطة؛ النموذج يرسمه جزءاً جزءاً
                     TaskCenter.update(control.id, 0.04f, "أدومي يختار عناصر المشهد")
-                    if (!free) spec = runCatching {
+                    val explicitUnknown = subject != null && images.isEmpty() && opts.method != io.github.artcraftandroid.tooncraft.velro.draw.art.DrawMethod.PLANNED
+                    if (!free && !explicitUnknown) spec = runCatching {
                         val reply = AdomiClient.chat(pid, listOf(AiMessage("system", Art.specPrompt() + "\n\n" + io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.forPlanner()), AiMessage("user", request)), useVision = false, maxTokens = 220, temperature = 0.3f)
                         Art.parseSpec(reply, subject ?: request, request.hashCode())
                     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; ErrorCenter.op("تعذر اختيار المشهد من النموذج: ${it.message}") }.getOrNull()
                         ?: Art.parse(request).takeIf { Art.understands(request) }
                 }
                 control.checkpoint()
-                if (spec == null && !online) spec = Art.parse(userText, variety)
+                if (spec == null && !online) {
+                    // بلا مزود وما فهمت الموضوع: لا أرسم حديقة عشوائية بدله، أقول بصراحة ما أعرفه
+                    if (!Art.understands(userText) && !chosenInCard) {
+                        withContext(Dispatchers.Main) { setText(cid, stateId, "ما أعرف أرسم «${(subject ?: userText).take(40)}» بدون مزود ذكاء بعد، وما أريد أرسم شي ثاني بداله.\n" + io.github.artcraftandroid.tooncraft.velro.draw.art.Composer.capabilities() + "\nأو اربطني بمزود من إعدادات النموذج حتى أرسم أي موضوع جزءاً جزءاً.") }
+                        return@launch "طلب غير معروف"
+                    }
+                    spec = Art.parse(userText, variety)
+                }
                 if (fixed == null) spec = spec?.let { opts.apply(it) }
                 withContext(Dispatchers.Main) {
                     setText(cid, stateId, if (spec != null) "أرسم «${Art.describe(spec!!)}» بالاستوديو الآن…" else "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")

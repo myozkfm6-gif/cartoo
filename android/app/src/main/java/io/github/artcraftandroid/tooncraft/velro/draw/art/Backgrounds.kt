@@ -261,7 +261,7 @@ object Backgrounds {
             if (r <= 0f) r = ch * 0.2f
             Pt(cx + dx * r, min(cy + dy * r, bottom))
         }
-        val drawn = p.shape(outline, fill = null, colour = shadeCol, wobble = 0f, smooth = false)
+        val drawn = p.shape(outline, fill = null, colour = Pen.INK, wobble = 0f, smooth = false)
         // خط الظل: منحنى يقطع الغيمة من اليسار إلى اليمين قرب الأسفل، طرفاه على الحافة بالضبط
         val sy = cy + ch * 0.06f
         val left = outline.filter { abs(it.y - sy) < 7f && it.x < cx }.minByOrNull { it.x }

@@ -74,18 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val suggestions = listOf(
-    "ارسم كلباً كرتونياً مرحاً",
-    "ارسم قطة نائمة على وسادة",
-    "ارسم خلفية غابة بأسلوب أنيميشن",
-    "ارسم بيتاً صغيراً وسط حديقة",
-    "ارسم شخصية كرتونية بشعر مجعّد",
-    "ارسم شجرة كبيرة وقت الغروب",
-    "ارسم سيارة كرتونية لطيفة",
-    "ارسم قمراً ونجوماً في سماء الليل",
-    "ارسم سمكة تسبح تحت الماء",
-    "ارسم قلعة فوق جبل",
-)
+private val suggestionGroups = io.github.artcraftandroid.tooncraft.velro.draw.art.Suggestions.groups
 
 /** مضيف قسم أدومي: محادثة + لوحات فرعية، كلها من اليمين لليسار. */
 @Composable
@@ -284,17 +273,28 @@ private fun EmptyState(onPick: (String) -> Unit) {
             Text("أهلاً بيك!", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("شنو نرسم اليوم؟", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         }
-        Text("اقتراحات للرسم", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+        Text("اقتراحات (${'$'}{io.github.artcraftandroid.tooncraft.velro.draw.art.Suggestions.all.size}) — اضغط أي واحد", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+        var group by rememberSaveable { mutableStateOf(0) }
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+            items(suggestionGroups.size) { g ->
+                val on = g == group
+                Surface(
+                    shape = RoundedCornerShape(50), color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.clickable { group = g },
+                ) { Text(suggestionGroups[g].title, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
+            }
+        }
+        val list = suggestionGroups[group].items
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(suggestions.size) { i ->
+            items(list.size, key = { i -> "${'$'}group/${'$'}i" }) { i ->
                 var shown by remember { mutableStateOf(reduce) }
-                LaunchedEffect(Unit) { if (!reduce) { kotlinx.coroutines.delay(60L * i); shown = true } }
+                LaunchedEffect(Unit) { if (!reduce) { kotlinx.coroutines.delay(50L * i); shown = true } }
                 AnimatedVisibility(visible = shown, enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 }) {
                     Surface(
                         shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant,
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth().clickable { onPick(suggestions[i]) },
-                    ) { Text(suggestions[i], Modifier.padding(horizontal = 16.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge) }
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(list[i]) },
+                    ) { Text(list[i], Modifier.padding(horizontal = 16.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge) }
                 }
             }
         }

@@ -55,12 +55,10 @@ adb shell input text "draw%sa%scat%sand%sa%shouse%sin%sa%sgarden%sat%ssunset"; s
 send=$(find_node 'content-desc="إرسال"')
 if [ -z "$send" ]; then echo "could not find the send button"; shot 12-no-send; exit 1; fi
 adb shell input tap $send
-# بطاقة خيارات الرسم: نتركها «تلقائي» ونضغط «ابدأ الرسم»
-start=""
-for i in $(seq 1 10); do sleep 2; start=$(find_node 'content-desc="ابدأ الرسم"'); [ -n "$start" ] && break; done
-if [ -z "$start" ]; then echo "the drawing options card did not show"; shot 12-no-card; exit 1; fi
-shot 12-draw-card
-adb shell input tap $start
+# بلا بطاقة: أدومي يفهم الطلب ويبدأ الرسم مباشرة (البطاقة لا تظهر إلا إذا طُلبت)
+sleep 3
+if [ -n "$(find_node 'content-desc="ابدأ الرسم"')" ]; then echo "the options card showed without being asked for"; shot 12-card-forced; exit 1; fi
+shot 12-drawing-started
 done_line=""
 for i in $(seq 1 120); do
   sleep 5
@@ -80,19 +78,13 @@ echo "$done_line" | grep -q "art done" || { adb logcat -d > smoke/logcat.txt; ex
 echo "$done_line" | grep -qE "strokes=[1-9][0-9]* " || { echo "no strokes were laid"; exit 1; }
 echo "$done_line" | grep -qE "fills=[1-9]" || { echo "no fills were laid"; exit 1; }
 
-# تحريك إطاراً بإطار: طلب ثانٍ، نختار «قفزة» من البطاقة، وننتظر الإطارات من المحرك
+# تحريك إطاراً بإطار من الجملة نفسها: «أدومي يرقص فريم باي فريم» ← رقصة بـ8 إطارات، كل إطار وضعية مرسومة من جديد
 adb logcat -d > smoke/logcat-still.txt
 field=$(find_node 'class="android.widget.EditText"')
 adb shell input tap $field; sleep 1
-adb shell input text "draw%sa%sdog%sin%sthe%ssnow"; sleep 1
+adb shell input text "draw%sadomi%sdancing%sframe%sby%sframe"; sleep 1
 send=$(find_node 'content-desc="إرسال"'); adb shell input tap $send
-start=""
-for i in $(seq 1 10); do sleep 2; start=$(find_node 'content-desc="ابدأ الرسم"'); [ -n "$start" ] && break; done
-bounce=$(find_node 'text="قفزة \(إطار بإطار\)"')
-if [ -z "$start" ] || [ -z "$bounce" ]; then echo "could not find the card or its bounce option"; shot 14-no-bounce; exit 1; fi
-adb shell input tap $bounce; sleep 1
-shot 14-bounce-chosen
-start=$(find_node 'content-desc="ابدأ الرسم"'); adb shell input tap $start
+sleep 3; shot 14-dance-started
 anim_line=""
 for i in $(seq 1 150); do
   sleep 5
@@ -103,7 +95,7 @@ done
 shot 15-adomi-animation
 echo "Adomi frame-by-frame animation: ${anim_line:-no result after 12 minutes}"
 if [ -z "$anim_line" ]; then echo "--- VELRO log lines ---"; adb logcat -d -s VELRO:V | tail -40; fi
-echo "$anim_line" | grep -qE "anim done: frames=6 " || { adb logcat -d > smoke/logcat.txt; echo "the animation did not make 6 frames"; exit 1; }
+echo "$anim_line" | grep -qE "anim done: frames=8 " || { adb logcat -d > smoke/logcat.txt; echo "the dance did not make 8 frames"; exit 1; }
 
 adb logcat -d > smoke/logcat.txt
 if cat smoke/logcat-sections.txt smoke/logcat.txt | grep -qE "Process: $pkg|>>> $pkg <<<|ANR in $pkg"; then

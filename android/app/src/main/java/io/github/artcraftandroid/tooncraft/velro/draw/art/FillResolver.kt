@@ -120,54 +120,59 @@ class FillResolver(private val width: Float, private val height: Float, private 
     fun pockets(minArea: Float = 30f, group: String = "إكمال الخلفية", seeds: List<FillSeed> = emptyList()): List<ResolvedFill> {
         // ترقيم كل المناطق
         for (i in ink.indices) if (!ink[i] && region[i] < 0) regionAt(Pt((i % w) / res + 0.01f, (i / w) / res + 0.01f))
-        val votes = HashMap<Int, HashMap<Int, Int>>()
-        val anyVotes = HashMap<Int, HashMap<Int, Int>>()   // جار ملوَّن من أي نوع (للجيوب الصغيرة بين المباني مثلاً)
-        val firstCell = HashMap<Int, Int>()
-        val probe = (lineRadius * 2f * res + 3f).toInt()
-        for (y in 1 until h - 1) for (x in 1 until w - 1) {
-            val i = y * w + x
-            val r = region[i]
-            if (r < 0 || claimed.containsKey(r)) continue
-            if (areaOf(r) < minArea) continue
-            if (!firstCell.containsKey(r) && !ink[i - 1] && !ink[i + 1] && !ink[i - w] && !ink[i + w]) firstCell[r] = i
-            // خلية حدودية: نعبر الخط باتجاه الجار
-            for ((dx, dy) in DIRS) {
-                if (!ink[i + dy * w + dx]) continue
-                var k = 2
-                while (k <= probe) {
-                    val xx = x + dx * k; val yy = y + dy * k
-                    if (xx !in 0 until w || yy !in 0 until h) break
-                    val j = yy * w + xx
-                    if (!ink[j]) {
-                        val nr = region[j]
-                        if (nr >= 0 && nr in spreadRegions) { val m = votes.getOrPut(r) { HashMap() }; val c = claimed[nr]!!; m[c] = (m[c] ?: 0) + 1 }
-                        else if (nr >= 0 && nr != r) claimed[nr]?.let { c -> val m = anyVotes.getOrPut(r) { HashMap() }; m[c] = (m[c] ?: 0) + 1 }
-                        break
+        val out = ArrayList<ResolvedFill>()
+        // جولات: جيب محاط بجيوب أخرى (داخل حلقات الشعر المتداخلة) يأخذ لونه بعد أن يتلوّن جاره في الجولة السابقة
+        for (round in 0 until 5) {
+            val before = out.size
+            val votes = HashMap<Int, HashMap<Int, Int>>()
+            val anyVotes = HashMap<Int, HashMap<Int, Int>>()   // جار ملوَّن من أي نوع (للجيوب الصغيرة بين المباني مثلاً)
+            val firstCell = HashMap<Int, Int>()
+            val probe = (lineRadius * 2f * res + 3f).toInt()
+            for (y in 1 until h - 1) for (x in 1 until w - 1) {
+                val i = y * w + x
+                val r = region[i]
+                if (r < 0 || claimed.containsKey(r)) continue
+                if (areaOf(r) < minArea) continue
+                if (!firstCell.containsKey(r) && !ink[i - 1] && !ink[i + 1] && !ink[i - w] && !ink[i + w]) firstCell[r] = i
+                // خلية حدودية: نعبر الخط باتجاه الجار
+                for ((dx, dy) in DIRS) {
+                    if (!ink[i + dy * w + dx]) continue
+                    var k = 2
+                    while (k <= probe) {
+                        val xx = x + dx * k; val yy = y + dy * k
+                        if (xx !in 0 until w || yy !in 0 until h) break
+                        val j = yy * w + xx
+                        if (!ink[j]) {
+                            val nr = region[j]
+                            if (nr >= 0 && nr in spreadRegions) { val m = votes.getOrPut(r) { HashMap() }; val c = claimed[nr]!!; m[c] = (m[c] ?: 0) + 1 }
+                            else if (nr >= 0 && nr != r) claimed[nr]?.let { c -> val m = anyVotes.getOrPut(r) { HashMap() }; m[c] = (m[c] ?: 0) + 1 }
+                            break
+                        }
+                        k++
                     }
-                    k++
                 }
             }
-        }
-        val out = ArrayList<ResolvedFill>()
-        // جزء من شكل قسمته خطوط فوقه (خد الثعلب بين العين وحافة القناع): يأخذ لون أعلى شكل يحتويه
-        val shaped = seeds.filter { it.poly != null && !it.spread }.map { it to Pen.bounds(it.poly!!) }
-        for ((r, cell) in firstCell) {
-            if (claimed.containsKey(r)) continue
-            val pt = Pt((cell % w) / res, (cell / w) / res)
-            val a = areaOf(r)
-            val owner = shaped.lastOrNull { (s, b) -> pt.x in b.x0..b.x1 && pt.y in b.y0..b.y1 && a <= s.maxArea * 1.5f && Pen.inside(pt, s.poly!!) }?.first ?: continue
-            claimed[r] = owner.colour
-            votes.remove(r); anyVotes.remove(r)
-            out.add(ResolvedFill(owner.colour, pt, a.toInt(), owner.group))
-        }
-        // منطقة بلا جار من الخلفية الممتدة: تأخذ لون جارها الملوَّن الغالب إن كانت صغيرة نسبياً
-        val limit = w * h * 0.05f
-        for ((r, m) in anyVotes) if (r !in votes && areaOf(r) < limit) votes[r] = m
-        for ((r, m) in votes) {
-            val cell = firstCell[r] ?: continue
-            val colour = m.maxByOrNull { it.value }?.key ?: continue
-            claimed[r] = colour
-            out.add(ResolvedFill(colour, Pt((cell % w) / res, (cell / w) / res), areaOf(r).toInt(), group))
+            // جزء من شكل قسمته خطوط فوقه (خد الثعلب بين العين وحافة القناع): يأخذ لون أعلى شكل يحتويه
+            val shaped = seeds.filter { it.poly != null && !it.spread }.map { it to Pen.bounds(it.poly!!) }
+            if (round == 0) for ((r, cell) in firstCell) {
+                if (claimed.containsKey(r)) continue
+                val pt = Pt((cell % w) / res, (cell / w) / res)
+                val a = areaOf(r)
+                val owner = shaped.lastOrNull { (s, b) -> pt.x in b.x0..b.x1 && pt.y in b.y0..b.y1 && a <= s.maxArea * 1.5f && Pen.inside(pt, s.poly!!) }?.first ?: continue
+                claimed[r] = owner.colour
+                votes.remove(r); anyVotes.remove(r)
+                out.add(ResolvedFill(owner.colour, pt, a.toInt(), owner.group))
+            }
+            // منطقة بلا جار من الخلفية الممتدة: تأخذ لون جارها الملوَّن الغالب إن كانت صغيرة نسبياً
+            val limit = w * h * 0.05f
+            for ((r, m) in anyVotes) if (r !in votes && areaOf(r) < limit) votes[r] = m
+            for ((r, m) in votes) {
+                val cell = firstCell[r] ?: continue
+                val colour = m.maxByOrNull { it.value }?.key ?: continue
+                claimed[r] = colour
+                out.add(ResolvedFill(colour, Pt((cell % w) / res, (cell / w) / res), areaOf(r).toInt(), group))
+            }
+            if (out.size == before) break
         }
         return out
     }

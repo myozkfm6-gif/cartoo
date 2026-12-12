@@ -276,6 +276,20 @@ impl Session {
         self.edit(|e| e.move_drawing_layer(index as usize, Vec2::new(dx, dy)))
     }
 
+    /// Clears drawing layer `index` of the current drawing (one undo step), for redrawing a pose
+    /// frame by frame on a copy. Whether the layer is there and empty afterwards.
+    pub fn agent_clear_layer(&self, index: u32) -> bool {
+        self.edit(|e| {
+            let i = index as usize;
+            let Some(n) = e.current_drawing().map(|d| d.layers.len()) else { return false };
+            if i >= n {
+                return false;
+            }
+            e.clear_drawing_layer(i);
+            true
+        })
+    }
+
     /// Hair and cloth physics: the selected bone of the selected rig and every bone under it get
     /// a rotation key per frame that makes them lag behind, swing and settle (one undo step).
     pub fn agent_spring_bones(&self, stiffness: f32, damping: f32, gravity: f32) -> AgentSpring {

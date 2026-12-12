@@ -195,3 +195,25 @@ fn frame_by_frame_copies_hold_and_a_moved_layer_moves_only_on_its_copy() {
     assert!(!s.agent_move_layer(0, 0.0, 0.0));
     assert!(!s.agent_move_layer(0, f32::NAN, 0.0));
 }
+
+#[test]
+fn clearing_a_layer_on_a_copy_leaves_the_first_drawing_whole() {
+    let s = session();
+    s.set_colour(0x000000);
+    s.agent_set_brush_px(8.0);
+    assert!(s.agent_stroke(line((100.0, 150.0), (300.0, 150.0), 40)).ok);
+    assert!(s.agent_duplicate_drawing_held(1));
+    assert!(pixel(&s, 200, 150)[3] > 0, "the copy holds the stroke");
+    let steps = s.agent_state().undo_steps;
+    assert!(s.agent_clear_layer(0));
+    assert_eq!(s.agent_state().undo_steps, steps + 1, "one undo step");
+    assert_eq!(pixel(&s, 200, 150)[3], 0, "the copy's layer is empty");
+    // a new pose drawn on the cleared copy
+    assert!(s.agent_stroke(line((100.0, 250.0), (300.0, 250.0), 40)).ok);
+    assert!(pixel(&s, 200, 250)[3] > 0);
+    s.with(|st| st.editor.go_to_frame(1));
+    assert!(pixel(&s, 200, 150)[3] > 0, "the first drawing keeps its stroke");
+    assert_eq!(pixel(&s, 200, 250)[3], 0, "and not the copy's");
+    // an empty layer clears to empty; a layer that isn't there is refused
+    assert!(!s.agent_clear_layer(9));
+}

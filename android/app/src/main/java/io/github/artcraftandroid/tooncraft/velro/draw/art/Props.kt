@@ -200,8 +200,10 @@ object Props {
 
     fun pyramid(p: Pen, x: Float, y: Float, s: Float, pal: Palette) = p.at(x, y, s) {
         named("هرم") {
-            shape(listOf(Pt(-90f, 0f), Pt(0f, -90f), Pt(90f, 0f)), fill = pal.sand, colour = pal.sandShade, smooth = false)
-            line(listOf(Pt(0f, -90f), Pt(22f, 0f)), colour = pal.sandShade, wobble = 0f, smooth = false)
+            shape(listOf(Pt(-90f, 0f), Pt(0f, -90f), Pt(90f, 0f)), fill = pal.sand, smooth = false)
+            line(listOf(Pt(0f, -90f), Pt(22f, 0f)), wobble = 0f, smooth = false)
+            // صفوف الحجارة
+            for (k in 1..3) { val yy = -22f * k; val half = 90f * (1f - k * 22f / 90f); line(listOf(Pt(-half + 4f, yy), Pt(half - 4f, yy)), colour = pal.sandShade, wobble = 0.2f, structural = false) }
             seed(pal.sandShade, 6000f, Pt(50f, -12f))
         }
     }
