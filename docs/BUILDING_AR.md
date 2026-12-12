@@ -53,3 +53,13 @@ cd android
 | `velro/home/` و`VelroNav.kt` و`VelroTheme.kt` | الهوية والتنقل والحركات |
 
 الاختبارات: `crates/**/tests.rs` للمحرك، و`android/app/src/test/.../velro/` لكوتلن.
+
+### إضافات 2026-12-12
+- `velro/draw/art/KnowledgeBase.kt` و`assets/knowledge/art_kb.json`: قاعدة المعرفة من الكتب (بحث TF-IDF بلا إنترنت).
+- `velro/draw/art/DrawOptions.kt`: خيارات بطاقة الرسم (الأسلوب، والاتجاه، والطريقة، والتحريك، والمقاس) وتطبيقها على المشهد.
+- `velro/DrawCardView.kt`: واجهة البطاقة في المحادثة.
+- `Composer.composeLayered`: فصل الشخصيات عن الخلفية للتحريك. `DrawingBridge.runAnimated`: التحريك إطاراً بإطار.
+- `AdomiEngine.editProject`: فتح مشروع محفوظ للتعديل مع نسخة احتياطية.
+- `crates/core/src/editor.rs` (`duplicate_drawing_held`) و`editor/transform.rs` (`move_drawing_layer`) و`agent_api.rs`: دوال المحرك الجديدة.
+- `VelroTheme.kt`: اتجاه «شفق بنفسجي» الافتراضي.
+- مجلد المعرض: `crates/core/src/export_api.rs` (`GALLERY_FOLDER`).

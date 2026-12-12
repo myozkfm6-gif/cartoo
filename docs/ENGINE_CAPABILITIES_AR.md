@@ -53,6 +53,21 @@
 
 ⚠️ = أمر حساس يطلب تأكيد المستخدم قبل التنفيذ.
 
+## دوال المحرك التي يستعملها أدومي داخلياً (ليست أوامر CMD)
+
+| الدالة (Rust ← Kotlin) | الوظيفة | التحقق | الاختبار |
+|---|---|---|---|
+| `agent_stroke` ← `StudioCommands.stroke` | ضربة بإحداثيات اللوحة بالأداة الحالية | خطوات التراجع ورقم المراجعة | `agent_api/tests.rs` |
+| `agent_tap` ← `tap` | نقرة (التلوين بالدلو) | كما سبق | ✅ |
+| `agent_add_layer`، `agent_select_layer`، `agent_set_fill_reference` | الطبقات ومرجع التلوين (طبقة مرجع واحدة في الرسم) | قيمة الإرجاع | ✅ |
+| `agent_set_brush_px` | حجم الفرشاة بالبكسل | يعيد الحجم الفعلي | ✅ |
+| `agent_duplicate_drawing_held(hold)` ← `duplicateHeld` | **جديد:** رسم الإطار الحالي يبقى `hold` إطاراً ونسخة منه بعده، والإطار ينتقل للنسخة (خطوة تراجع واحدة) | قيمة الإرجاع ورقم الإطار | ✅ `frame_by_frame_copies_hold_and_a_moved_layer_moves_only_on_its_copy` |
+| `agent_move_layer(index, dx, dy)` ← `moveLayer` | **جديد:** يحرك طبقة رسم في الإطار الحالي بالبكسل (خطوة تراجع واحدة)، ولا يحرك الإطارات الأخرى | قيمة الإرجاع | ✅ نفس الاختبار |
+| `agent_spring_bones` | فيزياء النابض للعظام | عدد العظام والإطارات | ✅ |
+
+التحريك إطاراً بإطار (`DrawingBridge.runAnimated`): الخلفية على طبقتين، والشخصيات على طبقتين فوقها،
+ثم لكل إطار `agent_duplicate_drawing_held(1)` و`agent_move_layer` لطبقتي الشخصيات فقط.
+
 ## أوامر الهاتف (من موزاييك)
 
 كلها خارج المحرك، في `device/DeviceTools.kt`، وتُفحص بنفس `validate`:
