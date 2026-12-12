@@ -79,6 +79,25 @@ class StudioCommands(private val vm: CanvasViewModel) {
         return i
     }
 
+    /**
+     * قبل أي رسم أو تلوين: طبقة محددة موجودة ومرئية وغير مقفلة، وإلا تُجهَّز واحدة. لا يفك قفل طبقة
+     * قفلها المستخدم ولا يرسم على طبقة مخفية: يضيف طبقة جديدة له بدلاً منها. يعيد سبب التغيير إن وُجد.
+     */
+    suspend fun ensureDrawable(): String? {
+        val st = state()
+        val sel = st.layers.firstOrNull { it.selected }
+        return when {
+            st.layers.isEmpty() -> { addLayer("طبقة أدومي"); "لا توجد طبقة في هذا الإطار، فأنشأت «طبقة أدومي»" }
+            sel == null -> { selectLayer(st.layers.last().index); "لا طبقة محددة، فحددت الطبقة العليا" }
+            sel.locked || !sel.visible -> {
+                val why = if (sel.locked) "مقفلة" else "مخفية"
+                addLayer("طبقة أدومي")
+                "الطبقة «${sel.name}» $why، فرسمت على طبقة جديدة «طبقة أدومي» ولم ألمس طبقتك"
+            }
+            else -> null
+        }?.also { log(it) }
+    }
+
     suspend fun selectLayer(index: UInt): CommandResult = result(main { s.agentSelectLayer(index) }, "تحديد الطبقة $index")
 
     suspend fun setFillReference(index: UInt, on: Boolean): CommandResult =

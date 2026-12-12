@@ -947,6 +947,16 @@ private fun DamagedCard(vm: CanvasViewModel, lib: ProjectLibrary, at: DamagedAt,
 }
 
 /**
+ * The pieces of [text] between each (start, end) offset pair, the offsets held within the text (an
+ * offset past its end, or an end before its start, gives the part that is there, never a crash).
+ */
+internal fun wrappedLines(text: String, offsets: List<Pair<Int, Int>>): List<String> =
+    offsets.map { (a, b) ->
+        val start = a.coerceIn(0, text.length)
+        text.substring(start, b.coerceIn(start, text.length))
+    }
+
+/**
  * A centred alert: a title, a message, and buttons (true for a destructive one). The title and the
  * message are wrapped here at the core's width, line by line, and the core lays the card, the
  * lines and the buttons out from how many lines each took (`alert`).
@@ -962,8 +972,11 @@ fun Alert(w: Float, h: Float, title: String, message: String, buttons: List<Pair
     val wrap = Constraints(maxWidth = with(density) { a.textWidth.dp.roundToPx() })
     fun lines(text: String, size: Float, weight: FontWeight): List<String> {
         if (text.isEmpty()) return emptyList()
-        val r = measurer.measure(io.github.artcraftandroid.tooncraft.velro.Tr.t(text), style(size, weight), constraints = wrap)
-        return (0 until r.lineCount).map { text.substring(r.getLineStart(it), r.getLineEnd(it, visibleEnd = true)) }
+        // the lines are cut from the text as shown (translated), the very string measured: cutting
+        // the untranslated one at the translation's offsets ran past its end
+        val shown = io.github.artcraftandroid.tooncraft.velro.Tr.t(text)
+        val r = measurer.measure(shown, style(size, weight), constraints = wrap)
+        return wrappedLines(shown, (0 until r.lineCount).map { r.getLineStart(it) to r.getLineEnd(it, visibleEnd = true) })
     }
     val titleLines = lines(title, a.titleSize, FontWeight.SemiBold)
     val messageLines = lines(message, a.messageSize, FontWeight.Normal)

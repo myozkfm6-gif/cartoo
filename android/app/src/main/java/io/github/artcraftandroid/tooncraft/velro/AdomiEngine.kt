@@ -232,7 +232,7 @@ object AdomiEngine {
         }
     }
 
-    private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
+    private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>, fixed: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = null) {
         val link = studio
         val stateId = UUID.randomUUID().toString()
         android.util.Log.i("VELRO", "draw request: studio=${link != null}")
@@ -245,7 +245,9 @@ object AdomiEngine {
         busy = true
         val app = ctx.applicationContext
         val title = "رسم: ${subject ?: "حسب نقاشنا"}".take(48)
-        val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images) }) { control ->
+        // المشهد المختار يُحفظ: إعادة المحاولة بعد إلغاء أو فشل تكمل الرسم نفسه من آخر خطوة ناجحة
+        var chosen: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = fixed
+        val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images, chosen) }) { control ->
             try {
                 val pid = AdomiPrefs.providerId
                 val online = AdomiPrefs.hasProvider()
@@ -254,8 +256,8 @@ object AdomiEngine {
                 // كل طلب يُرسم بترتيب مختلف قليلاً (أماكن العناصر، والحيوان المختار لكلمة «حيوان»)، فإعادة الطلب تعطي رسماً جديداً
                 val variety = userText.hashCode() * 31 + (System.currentTimeMillis() / 1000L).toInt()
                 // 1) مكتبة أدومي الذاتية أولاً: سريعة، لا تحتاج إنترنت، ولا تنكسر خطتها
-                var spec: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? =
-                    if (images.isEmpty() && Art.understands(userText)) Art.parse(userText, variety) else null
+                var spec: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = fixed
+                    ?: if (images.isEmpty() && Art.understands(userText)) Art.parse(userText, variety) else null
                 var request = subject ?: ""
                 if (spec == null && online) {
                     val encoded = images.map { ImageUtil.toDataUri(app, it) }
@@ -285,6 +287,7 @@ object AdomiEngine {
                 }
                 val lineSize = AdomiPrefs.lineSize
                 if (spec != null) {
+                    chosen = spec
                     val r = DrawingBridge.runArt(link.vm, spec!!, lineSize, control) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
                     val unknown = Art.unknownWords(userText)
                     val extra = buildString {
@@ -293,7 +296,7 @@ object AdomiEngine {
                         if (unknown.isNotEmpty() && !online) append("\nكلمات ما أعرف أرسمها بعد بدون مزود: ${unknown.joinToString("، ")}. أضف مزوداً من الإعدادات أو اختر من: قطة، كلب، أرنب، دب، طائر، سمكة، بطة، ثعلب، أسد، خروف، بطريق، ضفدع، باندا، ولد، بنت، بيت، شجرة، سيارة، قلعة، قارب، منطاد، قوس قزح، رجل ثلج، فطر، مظلة، وخلفيات: حديقة، جبال، غابة، بحر، نهر وشلال، بحيرة بين الجبال، تحت الماء، مدينة، قرية، صحراء، ثلج، فضاء، غرفة، ومطر أو ثلج يتساقط.")
                     }
                     withContext(Dispatchers.Main) {
-                        setText(cid, stateId, "انتهى رسم «${r.title}» بأسلوب الأنمي: ${r.strokesDrawn} خطاً بحجم ${lineSize.toInt()} و${r.fillsDone} تلويناً على طبقتين (خطوط وألوان).$extra\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
+                        setText(cid, stateId, "انتهى رسم «${r.title}» بأسلوب الأنمي: ${r.strokesDrawn} خطاً بحجم ${lineSize.toInt()} و${r.fillsDone} تلويناً على طبقتين (خطوط وألوان).$extra\n${DrawingBridge.lastQuality?.summary().orEmpty()}\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
                     }
                     return@launch "رسم ${r.title}"
                 }
@@ -326,7 +329,11 @@ object AdomiEngine {
                 }
                 "رسم ${r.title}"
             } catch (e: kotlinx.coroutines.CancellationException) {
-                withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { setText(cid, stateId, "أوقفت الرسم. ما رُسم حتى الآن يبقى على اللوحة ويمكنك إكماله.") }
+                val byUser = TaskCenter.wasCancelledByUser(control)
+                withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
+                    setText(cid, stateId, if (byUser) "أوقفت الرسم بطلبك. ما رُسم يبقى على اللوحة، واضغط «إعادة المحاولة» في المهام لأكمل من حيث توقفت."
+                        else "توقف الرسم دون طلب منك (${e.message ?: "إلغاء من النظام"}). ما رُسم يبقى، واضغط «إعادة المحاولة» في المهام لأكمل من حيث توقفت.", error = !byUser)
+                }
                 throw e
             } catch (e: Throwable) {
                 val msg = if (e is AiException || e is StudioException || e is io.github.artcraftandroid.tooncraft.velro.draw.PlanFailure) e.message ?: "فشل الرسم" else "تعذر إكمال الرسم: ${e.message ?: e.javaClass.simpleName}"

@@ -5,6 +5,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,10 +32,39 @@ object AdomiClient {
         temperature: Float = AdomiPrefs.temperature,
         onDelta: (String) -> Unit = {},
     ): String {
+        // طلب واحد في الوقت نفسه: الرصيد عند المزود يُحجز لكل طلب جارٍ، فطلبان متوازيان
+        // (محادثة ورسم) قد يرفضهما معاً «تتجاوز رصيدك مع الطلبات الجارية»
+        return inFlight.withLock { chatQueued(providerId, messages, useVision, maxTokens, temperature, onDelta) }
+    }
+
+    private val inFlight = kotlinx.coroutines.sync.Mutex()
+
+    /** هل الخطأ نفاد رصيد (لا يُعاد الطلب تلقائياً بعده مرات متتالية)؟ */
+    fun isCredits(e: Throwable): Boolean = e is AiException && e.code == 402
+
+    /**
+     * أقصى طول يقبله الطلب بعد رد «رصيد لا يكفي»: ما يقدر عليه الرصيد ناقص هامش، بشرط أن يبقى
+     * طولاً مفيداً (300 على الأقل). وإلا null: لا تُعاد المحاولة بطول أقصر فأقصر يستنزف الرصيد.
+     */
+    fun affordable(message: String, asked: Int): Int? {
+        val afford = Regex("afford (\\d+)").find(message)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        val next = (afford - 30).coerceAtMost(asked - 1)
+        return next.takeIf { it >= 300 }
+    }
+
+    private suspend fun chatQueued(
+        providerId: String,
+        messages: List<AiMessage>,
+        useVision: Boolean,
+        maxTokens: Int,
+        temperature: Float,
+        onDelta: (String) -> Unit,
+    ): String {
         var msgs = messages
         var tokens = maxTokens
         var vision = useVision
         var attempt = 0
+        var creditRetried = false
         while (true) {
             var got = false
             try {
@@ -43,13 +73,13 @@ object AdomiClient {
                 if (got || attempt >= 2) throw if (e.message.orEmpty().startsWith("NET: ")) AiException(e.message!!.removePrefix("NET: "), e.code) else e
                 val m = e.message.orEmpty()
                 when {
-                    // رصيد غير كافٍ لأقصى طول: يُعاد الطلب بطول أقصر يقدر عليه الرصيد
+                    // رصيد غير كافٍ: محاولة واحدة فقط بطول يقدر عليه الرصيد إن كان مفيداً، ثم رسالة واضحة
                     e.code == 402 -> {
-                        val afford = Regex("afford (\\d+)").find(m)?.groupValues?.get(1)?.toIntOrNull()
-                        val next = (afford?.minus(30) ?: (tokens / 3)).coerceAtMost(tokens - 1)
-                        if (next < 120) throw AiException("رصيد حسابك عند المزوّد لا يكفي. أضف رصيداً أو اختر نموذجاً مجانياً.\n(${m.take(160)})", 402)
-                        ErrorCenter.op("رصيد قليل: أعدت الطلب بطول $next بدل $tokens")
+                        val next = if (creditRetried) null else affordable(m, tokens)
+                        if (next == null) throw AiException("رصيد حسابك عند المزوّد لا يكفي لهذا الطلب. أضف رصيداً أو اختر نموذجاً أرخص أو مجانياً، ثم اضغط «إعادة المحاولة». محادثتك محفوظة كما هي.", 402)
+                        ErrorCenter.op("رصيد قليل: أعدت الطلب مرة واحدة بطول $next بدل $tokens")
                         tokens = next
+                        creditRetried = true
                     }
                     // النموذج لا يقرأ الصور: يُعاد الطلب بلا صور مع ملاحظة بدل إفشال المحادثة
                     m.contains("image input", true) || m.contains("does not support image", true) || m.contains("vision", true) && e.code in 400..404 -> {

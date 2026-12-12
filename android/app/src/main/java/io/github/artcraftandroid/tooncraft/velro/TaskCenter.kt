@@ -39,6 +39,8 @@ data class VelroTask(
 class TaskControl(val id: String) {
     @Volatile var paused = false
     @Volatile var cancelled = false
+    /** سبب الإلغاء كما طلبه من ألغى (المستخدم من زر الإيقاف، أو النظام). */
+    @Volatile var reason: String? = null
 
     /** تُستدعى بين الخطوات: تنتظر أثناء الإيقاف المؤقت وترمي عند الإلغاء. */
     suspend fun checkpoint() {
@@ -118,7 +120,20 @@ object TaskCenter {
                 val note = block(control)
                 finish(id, TaskState.DONE, note ?: "")
             } catch (e: CancellationException) {
-                finish(id, TaskState.CANCELLED, "أُلغيت بطلب المستخدم")
+                // ما الذي أوقفها فعلاً: المستخدم، أم انتهاء المهلة، أم توقف لم يطلبه أحد
+                val last = _tasks.value.firstOrNull { it.id == id }
+                val where = last?.let { " عند ${(it.progress * 100).toInt()}%" + (if (it.detail.isNotBlank()) " («${it.detail.take(60)}»)" else "") }.orEmpty()
+                when {
+                    control.cancelled -> finish(id, TaskState.CANCELLED, (control.reason ?: "أوقفها المستخدم") + where)
+                    e is kotlinx.coroutines.TimeoutCancellationException -> {
+                        finish(id, TaskState.FAILED, "انتهت المهلة$where")
+                        ErrorCenter.record("المهام", "انتهت مهلة مهمة: $title", Severity.WARNING, "لم تكتمل المهمة في الوقت المحدد$where", e)
+                    }
+                    else -> {
+                        finish(id, TaskState.INTERRUPTED, "توقفت دون طلب منك$where: ${e.message ?: "إلغاء من النظام"}")
+                        ErrorCenter.record("المهام", "توقف غير متوقع: $title", Severity.WARNING, "توقفت المهمة دون أن تطلب ذلك$where. السبب التقني: ${e.message ?: e.javaClass.simpleName}", e)
+                    }
+                }
             } catch (e: Throwable) {
                 finish(id, TaskState.FAILED, e.message ?: e.javaClass.simpleName)
                 // لا يُسجَّل الخطأ مرتين: إن سجّله القسم نفسه يكفي
@@ -142,12 +157,15 @@ object TaskCenter {
         change(id) { if (it.state == TaskState.PAUSED) it.copy(state = TaskState.RUNNING, updatedAt = System.currentTimeMillis()) else it }
     }
 
-    fun cancel(id: String) {
-        controls[id]?.let { it.cancelled = true; it.paused = false }
+    fun cancel(id: String, reason: String = "أوقفها المستخدم") {
+        controls[id]?.let { it.cancelled = true; it.paused = false; it.reason = reason }
+        ErrorCenter.op("إلغاء مهمة $id: $reason")
         jobs[id]?.cancel()
     }
 
-    fun cancelAll() { _tasks.value.filter { it.active }.forEach { cancel(it.id) } }
+    fun wasCancelledByUser(control: TaskControl) = control.cancelled
+
+    fun cancelAll(reason: String = "أوقفها المستخدم (إيقاف الكل)") { _tasks.value.filter { it.active }.forEach { cancel(it.id, reason) } }
 
     fun clearFinished() {
         _tasks.value = _tasks.value.filter { it.active }

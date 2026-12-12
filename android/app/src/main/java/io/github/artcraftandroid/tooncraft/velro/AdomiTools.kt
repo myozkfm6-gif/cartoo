@@ -58,8 +58,12 @@ object AdomiTools {
     private suspend fun main(f: () -> Unit) = withContext(Dispatchers.Main) { f() }
 
     private suspend fun layerAt(cmd: StudioCommands, n: Int): UInt {
-        val layers = cmd.state().layers
-        return layers.getOrNull(n - 1)?.index ?: throw StudioException("لا توجد طبقة رقم $n (العدد ${layers.size}).")
+        var layers = cmd.state().layers
+        // إطار بلا طبقات: تُنشأ الأولى بدل أمر لطبقة غير موجودة
+        if (layers.isEmpty() && n == 1) { cmd.addLayer("طبقة أدومي"); layers = cmd.state().layers }
+        return layers.getOrNull(n - 1)?.index ?: throw StudioException(
+            if (layers.isEmpty()) "لا توجد طبقات في هذا الإطار بعد. قل «أضف طبقة» أولاً."
+            else "لا توجد طبقة رقم $n؛ في هذا الإطار ${layers.size} ${if (layers.size == 1) "طبقة" else "طبقات"} فقط.")
     }
 
     private suspend fun one(cmd: StudioCommands, vm: CanvasViewModel, c: ToolCall): ToolResult {
@@ -99,8 +103,9 @@ object AdomiTools {
                 val done = withContext(Dispatchers.Main) { s.layerAction(i, if (c.name == "layer.clear") LayerAction.CLEAR else LayerAction.DELETE).also { vm.changed() } }
                 if (done) ok(if (c.name == "layer.clear") "مسحت الطبقة ${a[0]} (يمكن التراجع)" else "حذفت الطبقة ${a[0]} (يمكن التراجع)") else no("رفض المحرك العملية")
             }
-            "line", "rect", "circle", "ellipse", "stroke" -> shape(cmd, c)
+            "line", "rect", "circle", "ellipse", "stroke" -> { val why = cmd.ensureDrawable(); shape(cmd, c).let { r -> if (why != null) r.copy(note = r.note + " ($why)") else r } }
             "fill" -> {
+                cmd.ensureDrawable()
                 val p = PlanText.points(a[0]).first()
                 a.getOrNull(1)?.let { PlanText.colour(it) }?.let { cmd.setColour(it) }
                 cmd.useTool(Tool.FILL)

@@ -103,13 +103,23 @@ object DrawingBridge {
             if (fills.isNotEmpty()) {
                 selectLayer(colours)
                 useTool(Tool.FILL)
+                val retryAt = ArrayList<Pair<Float, Float>>()
                 for ((k, f) in fills.withIndex()) {
                     control.checkpoint()
                     setColour(f.colour)
                     val (x, y) = shaper.toCanvas(f.x, f.y)
-                    if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else missed++
+                    if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else { missed++; retryAt.add(x to y) }
                     report(0.85f + 0.13f * (k + 1) / fills.size, "تلوين ${k + 1} من ${fills.size}")
                     delay(30)
+                }
+                // مراجعة قبل إعلان الاكتمال: كل تلوين لم يقع يُعاد مرة واحدة بإزاحة صغيرة (نقرة على حافة خط تُرفض)
+                if (retryAt.isNotEmpty()) {
+                    report(0.98f, "أراجع ${retryAt.size} تلويناً لم يكتمل")
+                    for ((x, y) in retryAt) {
+                        control.checkpoint()
+                        val fixed = listOf(3f to 0f, -3f to 0f, 0f to 3f, 0f to -3f).any { (dx, dy) -> tap((x + dx * scale).coerceIn(0f, w - 1), (y + dy * scale).coerceIn(0f, h - 1)).ok }
+                        if (fixed) { filled++; missed-- }
+                    }
                 }
                 useTool(Tool.BRUSH)
                 selectLayer(lines)
@@ -127,6 +137,12 @@ object DrawingBridge {
      * الخطوط مجموعةً مجموعة (خلفية، ثم الأشياء، ثم الشخصيات) بحجم خط ثابت، ثم يلوّن المناطق التي
      * تحقق المؤلف مسبقاً من أنها مغلقة. الخطوط على طبقة «خطوط» وهي مرجع التلوين، والألوان تحتها.
      */
+    /** تقدم آخر رسم من المكتبة (للاستئناف بعد إلغاء أو انقطاع). */
+    data class ArtResume(val key: String, val lines: UInt, val colours: UInt, var strokes: Int, var fills: Int)
+
+    @Volatile var resume: ArtResume? = null
+    @Volatile var lastQuality: ArtQuality? = null
+
     suspend fun runArt(
         vm: CanvasViewModel,
         spec: SceneSpec,
@@ -150,25 +166,35 @@ object DrawingBridge {
             control.checkpoint()
             val shaper = StrokeShaper(scale, spacing = (2.0f * scale).coerceIn(1.5f, 4f))
             val name = Composer.describe(comp.spec).take(30)
-            val colours = addLayer("ألوان - $name".take(40))
-            val lines = addLayer("خطوط - $name".take(40))
+            // استئناف رسم أُلغي أو انقطع: نفس المشهد ونفس الطبقتين ما زالتا موجودتين ← نكمل من آخر خطوة ناجحة
+            val key = "${spec.title}#${spec.seed}#${spec.backdrop}"
+            val back = resume?.takeIf { r -> r.key == key && st.layers.any { it.index == r.lines && it.name.startsWith("خطوط") } && st.layers.any { it.index == r.colours && it.name.startsWith("ألوان") } }
+            val colours = back?.colours ?: addLayer("ألوان - $name".take(40))
+            val lines = back?.lines ?: addLayer("خطوط - $name".take(40))
+            val progress = back ?: ArtResume(key, lines, colours, 0, 0)
+            resume = progress
+            if (back != null) { report(0.05f, "أكمل الرسم من الخط ${back.strokes + 1}"); ErrorCenter.op("استئناف الرسم من الخط ${back.strokes + 1} والتلوين ${back.fills + 1}") }
             setFillReference(lines, true)
             selectLayer(lines)
             useTool(Tool.BRUSH).also { if (!it.ok) throw StudioException("تعذر اختيار الفرشاة.") }
             setBrushPx(lineSize)
             val total = comp.groups.sumOf { it.strokes.size }.coerceAtLeast(1)
             android.util.Log.i("VELRO", "art strokes: total=$total fills=${comp.fills.size} canvas=${w.toInt()}x${h.toInt()}")
-            var drawn = 0
+            var drawn = progress.strokes
             var refused = 0
             var lastColour = Int.MIN_VALUE
+            var index = 0
             for (g in comp.groups) {
                 for (s in g.strokes) {
+                    // ما رُسم قبل الإلغاء لا يُعاد
+                    if (index++ < progress.strokes) continue
                     control.checkpoint()
                     if (s.colour != lastColour) { setColour(s.colour); lastColour = s.colour }
                     val plan = s.toPlan()
                     val ink = shaper.shape(plan.points, plan.weight)
                     if (ink.size < 2) { refused++; continue }
                     if (stroke(ink).ok) drawn++ else refused++
+                    progress.strokes = index
                     if ((drawn + refused) % 100 == 0) android.util.Log.i("VELRO", "art progress: ${drawn + refused}/$total")
                     if ((drawn + refused) % 4 == 0) report(0.05f + 0.7f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
                     delay(4)
@@ -180,24 +206,37 @@ object DrawingBridge {
             if (comp.fills.isNotEmpty()) {
                 selectLayer(colours)
                 useTool(Tool.FILL)
+                val retryAt = ArrayList<Pair<Float, Float>>()
                 for ((k, f) in comp.fills.withIndex()) {
+                    if (k < progress.fills) continue
                     control.checkpoint()
                     setColour(f.colour)
                     val (x, y) = shaper.toCanvas(f.at.x, f.at.y)
-                    if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else missed++
+                    if (tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok) filled++ else { missed++; retryAt.add(x to y) }
+                    progress.fills = k + 1
                     if (k % 3 == 0) report(0.76f + 0.22f * (k + 1) / comp.fills.size, "ألوّن «${f.group}»: ${k + 1} من ${comp.fills.size}")
                     delay(6)
+                }
+                // مراجعة قبل إعلان الاكتمال: كل تلوين لم يقع يُعاد مرة واحدة بإزاحة صغيرة (نقرة على حافة خط تُرفض)
+                if (retryAt.isNotEmpty()) {
+                    report(0.98f, "أراجع ${retryAt.size} تلويناً لم يكتمل")
+                    for ((x, y) in retryAt) {
+                        control.checkpoint()
+                        val fixed = listOf(3f to 0f, -3f to 0f, 0f to 3f, 0f to -3f).any { (dx, dy) -> tap((x + dx * scale).coerceIn(0f, w - 1), (y + dy * scale).coerceIn(0f, h - 1)).ok }
+                        if (fixed) { filled++; missed-- }
+                    }
                 }
                 useTool(Tool.BRUSH)
                 selectLayer(lines)
             }
+            resume = null
             save()
             st = state()
             ErrorCenter.op("انتهى الرسم الذاتي: $drawn خطاً، $filled تلويناً، خطوات التراجع ${st.undoSteps}")
             // سطر واحد في سجل النظام (بلا أي بيانات شخصية) يقرؤه اختبار المحاكي
             android.util.Log.i("VELRO", "art done: strokes=$drawn refused=$refused fills=$filled missed=$missed layers=${st.layers.size}")
             report(1f, "انتهى")
-            DrawReport(name, comp.groups.size, emptyList(), drawn, refused, filled, missed + comp.skippedFills)
+            DrawReport(name, comp.groups.size, emptyList(), drawn, refused, filled, missed + comp.skippedFills).also { lastQuality = ArtQuality.of(it, comp.fills.size, st.layers.size) }
         }
     }
 }
