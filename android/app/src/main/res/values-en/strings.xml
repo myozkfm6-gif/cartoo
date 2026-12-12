@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VELRO STUDIO</string>
+    <string name="adomi_accessibility_description">Adomi uses this service only when you ask in the chat: reading the current screen\'s text, tapping a button by its text, typing into the visible field, scrolling and going back. It never reads password fields and keeps nothing it reads.</string>
+</resources>
