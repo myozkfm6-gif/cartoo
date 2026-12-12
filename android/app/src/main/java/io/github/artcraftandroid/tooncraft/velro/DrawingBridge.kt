@@ -10,6 +10,7 @@ import io.github.artcraftandroid.tooncraft.velro.draw.PlanModel
 import io.github.artcraftandroid.tooncraft.velro.draw.StrokeShaper
 import io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
 import io.github.artcraftandroid.tooncraft.velro.draw.art.Composition
+import io.github.artcraftandroid.tooncraft.velro.draw.art.Motion
 import io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec
 import io.github.artcraftandroid.tooncraft.velro.draw.art.toPlan
 import kotlinx.coroutines.delay
@@ -23,6 +24,7 @@ data class DrawReport(
     val strokesRefused: Int,
     val fillsDone: Int,
     val fillsMissed: Int,
+    val frames: Int = 1,
 )
 
 /**
@@ -143,18 +145,123 @@ object DrawingBridge {
     @Volatile var resume: ArtResume? = null
     @Volatile var lastQuality: ArtQuality? = null
 
+    /**
+     * تحريك إطاراً بإطار: الخلفية على طبقتين (خطوط وألوان) والشخصيات على طبقتين فوقها، ثم نسخ الإطار
+     * وتحريك طبقتي الشخصيات في كل نسخة. كل شيء عبر واجهات المحرك الحقيقية.
+     */
+    suspend fun runAnimated(
+        vm: CanvasViewModel,
+        spec: SceneSpec,
+        lineSize: Float,
+        motion: Motion,
+        control: TaskControl,
+        canvas: Pair<Int, Int> = 1920 to 1080,
+        fresh: Boolean = false,
+        report: (Float, String) -> Unit,
+    ): DrawReport {
+        val cmd = StudioCommands(vm)
+        return cmd.exclusive {
+            report(0.02f, "تجهيز لوحة الرسم")
+            ensureCanvas(spec.title, canvas.first.toUInt(), canvas.second.toUInt(), fresh = fresh) { control.checkpoint() }
+            val st0 = state()
+            if (st0.playing) throw StudioException("التشغيل يعمل في الاستوديو. أوقفه ثم أعد الطلب.")
+            val w = st0.canvasWidth.toFloat(); val h = st0.canvasHeight.toFloat()
+            if (w < 16f || h < 16f) throw StudioException("أبعاد اللوحة غير صالحة (${w.toInt()}×${h.toInt()}).")
+            val scale = w / 1000f
+            report(0.04f, "أدومي يؤلف المشهد ويفصل الشخصيات عن الخلفية")
+            val layered = Composer.composeLayered(spec, 1000f, 1000f * h / w)
+            if (layered.actors.groups.isEmpty()) throw StudioException("لا توجد شخصية في المشهد لتحريكها. اختر شخصية أو «صورة ثابتة».")
+            control.checkpoint()
+            val shaper = StrokeShaper(scale, spacing = (2.0f * scale).coerceIn(1.5f, 4f))
+            val name = Composer.describe(spec).take(24)
+            val bgColours = addLayer("خلفية ألوان - $name".take(40))
+            val bgLines = addLayer("خلفية خطوط - $name".take(40))
+            val fgColours = addLayer("شخصيات ألوان - $name".take(40))
+            val fgLines = addLayer("شخصيات خطوط - $name".take(40))
+            val total = (layered.background.groups.sumOf { it.strokes.size } + layered.actors.groups.sumOf { it.strokes.size }).coerceAtLeast(1)
+            var drawn = 0; var refused = 0; var filled = 0; var missed = 0
+            suspend fun lines(comp: Composition, layer: UInt) {
+                selectLayer(layer)
+                useTool(Tool.BRUSH).also { if (!it.ok) throw StudioException("تعذر اختيار الفرشاة.") }
+                setBrushPx(lineSize)
+                var last = Int.MIN_VALUE
+                for (g in comp.groups) for (s in g.strokes) {
+                    control.checkpoint()
+                    if (s.colour != last) { setColour(s.colour); last = s.colour }
+                    val plan = s.toPlan()
+                    val ink = shaper.shape(plan.points, plan.weight)
+                    if (ink.size < 2) { refused++; continue }
+                    if (stroke(ink).ok) drawn++ else refused++
+                    if ((drawn + refused) % 4 == 0) report(0.05f + 0.6f * (drawn + refused) / total, "أرسم «${g.name}»: ${drawn + refused} من $total خطاً")
+                    delay(4)
+                }
+            }
+            suspend fun colours(comp: Composition, ref: UInt, layer: UInt, from: Float) {
+                if (comp.fills.isEmpty()) return
+                setFillReference(ref, true)
+                selectLayer(layer)
+                useTool(Tool.FILL)
+                for ((k, f) in comp.fills.withIndex()) {
+                    control.checkpoint()
+                    setColour(f.colour)
+                    val (x, y) = shaper.toCanvas(f.at.x, f.at.y)
+                    val ok = tap(x.coerceIn(0f, w - 1), y.coerceIn(0f, h - 1)).ok ||
+                        listOf(3f to 0f, -3f to 0f, 0f to 3f, 0f to -3f).any { (dx, dy) -> tap((x + dx * scale).coerceIn(0f, w - 1), (y + dy * scale).coerceIn(0f, h - 1)).ok }
+                    if (ok) filled++ else missed++
+                    if (k % 3 == 0) report(from + 0.08f * (k + 1) / comp.fills.size, "ألوّن «${f.group}»: ${k + 1} من ${comp.fills.size}")
+                    delay(6)
+                }
+            }
+            lines(layered.background, bgLines)
+            lines(layered.actors, fgLines)
+            if (drawn == 0) throw StudioException("رفض المحرك كل الخطوط ($refused). أعد فتح الاستوديو وحاول مرة ثانية.")
+            colours(layered.background, bgLines, bgColours, 0.66f)
+            colours(layered.actors, fgLines, fgColours, 0.75f)
+            useTool(Tool.BRUSH)
+            // الإطارات: إزاحات عمودية بوحدات الشبكة (سالب = لأعلى)
+            val offsets = when (motion) {
+                Motion.BOUNCE -> listOf(0f, -10f, -24f, -30f, -24f, -10f)
+                else -> listOf(0f, -4f, -7f, -4f)
+            }
+            val fps = if (motion == Motion.BOUNCE) 8 else 6
+            var frames = 1
+            for (k in 1 until offsets.size) {
+                control.checkpoint()
+                report(0.85f + 0.13f * k / offsets.size, "أصنع الإطار ${k + 1} من ${offsets.size}")
+                if (!duplicateHeld(1).ok) break
+                val dy = (offsets[k] - offsets[k - 1]) * scale
+                val a = moveLayer(fgLines, 0f, dy).ok
+                val b = moveLayer(fgColours, 0f, dy).ok
+                if (!a || !b) ErrorCenter.op("تعذر تحريك طبقات الشخصيات في الإطار ${k + 1}")
+                frames++
+            }
+            setFps(fps)
+            goToFirstFrame()
+            selectLayer(fgLines)
+            save()
+            val st = state()
+            ErrorCenter.op("انتهى التحريك: $frames إطاراً، $drawn خطاً، $filled تلويناً")
+            android.util.Log.i("VELRO", "anim done: frames=$frames strokes=$drawn refused=$refused fills=$filled missed=$missed layers=${st.layers.size}")
+            report(1f, "انتهى")
+            DrawReport("$name (تحريك $frames إطارات)", layered.background.groups.size + layered.actors.groups.size, emptyList(), drawn, refused, filled,
+                missed + layered.background.skippedFills + layered.actors.skippedFills, frames = frames).also { lastQuality = ArtQuality.of(it, layered.background.fills.size + layered.actors.fills.size, st.layers.size) }
+        }
+    }
+
     suspend fun runArt(
         vm: CanvasViewModel,
         spec: SceneSpec,
         lineSize: Float,
         control: TaskControl,
+        canvas: Pair<Int, Int> = 1920 to 1080,
+        fresh: Boolean = false,
         report: (Float, String) -> Unit,
     ): DrawReport {
         val cmd = StudioCommands(vm)
         return cmd.exclusive {
             report(0.02f, "تجهيز لوحة الرسم")
             android.util.Log.i("VELRO", "art start: ${spec.title}")
-            ensureCanvas(spec.title) { control.checkpoint() }
+            ensureCanvas(spec.title, canvas.first.toUInt(), canvas.second.toUInt(), fresh = fresh) { control.checkpoint() }
             var st = state()
             if (st.playing) throw StudioException("التشغيل يعمل في الاستوديو. أوقفه ثم أعد الطلب.")
             val w = st.canvasWidth.toFloat()

@@ -2209,6 +2209,27 @@ impl Editor {
         })
     }
 
+    /// VELRO's assistant moving drawing layer `index` of the current drawing by `d` canvas pixels,
+    /// whatever tool is in hand and however the view is flipped. One undo step; false when there
+    /// is no such layer or nothing moved.
+    pub fn move_drawing_layer(&mut self, index: usize, d: Vec2) -> bool {
+        if !d.x.is_finite() || !d.y.is_finite() || self.current_drawing().map_or(true, |dr| index >= dr.layers.len()) {
+            return false;
+        }
+        let target = Target::Layer(index);
+        let Some((_, was)) = self.target_now(target) else { return false };
+        let new = Transform { position: was.position + d, ..was };
+        if new == was {
+            return false;
+        }
+        self.step(Step::Transform, |e| {
+            let before = e.project.clone();
+            e.set_target_transform(target, &was, &new);
+            e.recentre_after(Some(target));
+            e.project != before
+        })
+    }
+
     /// Flips the target across (or up and down) on the screen, about its pivot: mirrored across the
     /// screen's upright (or level) line through the pivot, which stays put: one of its scales turned
     /// round and its turn mirrored with it. One undo step.

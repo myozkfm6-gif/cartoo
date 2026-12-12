@@ -264,6 +264,18 @@ pub struct AgentSpring {
 
 #[uniffi::export]
 impl Session {
+    /// Frame by frame: the current frame's drawing held `hold` frames and a copy of it, as long,
+    /// right after it; the current frame moves to the copy (one undo step). Whether it was made.
+    pub fn agent_duplicate_drawing_held(&self, hold: u32) -> bool {
+        self.edit(|e| e.duplicate_drawing_held(hold))
+    }
+
+    /// Moves drawing layer `index` of the current drawing by `dx`, `dy` canvas pixels (one undo
+    /// step). Whether it moved.
+    pub fn agent_move_layer(&self, index: u32, dx: f32, dy: f32) -> bool {
+        self.edit(|e| e.move_drawing_layer(index as usize, Vec2::new(dx, dy)))
+    }
+
     /// Hair and cloth physics: the selected bone of the selected rig and every bone under it get
     /// a rotation key per frame that makes them lag behind, swing and settle (one undo step).
     pub fn agent_spring_bones(&self, stiffness: f32, damping: f32, gravity: f32) -> AgentSpring {

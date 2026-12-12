@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -116,6 +117,7 @@ private fun ChatPanel(go: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var attach by remember { mutableStateOf(false) }
     var consent by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
     var cameraUri by remember { mutableStateOf<Uri?>(null) }
     val messages = AdomiEngine.messages
     val busy = AdomiEngine.busy
@@ -155,6 +157,7 @@ private fun ChatPanel(go: (String) -> Unit) {
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
             }
+            TextButton(onClick = { picker = true }, enabled = !busy, modifier = Modifier.semantics { contentDescription = "اختيار مشروع للتعديل" }) { Text("📂 مشروع") }
             TextButton(onClick = { AdomiEngine.newConversation() }, enabled = !busy) { Text("جديدة") }
             Box {
                 TextButton(onClick = { menu = true }) { GlyphIcon(MaterialTheme.colorScheme.onSurface, 22, Glyphs::dots) }
@@ -175,6 +178,11 @@ private fun ChatPanel(go: (String) -> Unit) {
                     items(messages, key = { it.id }) { m -> Bubble(m, busy && m == messages.last()) }
                 }
             }
+        }
+
+        AdomiEngine.drawCard?.takeIf { it.cid == AdomiEngine.activeId }?.let { card ->
+            DrawCardView(card, busy, studioOpen = AdomiEngine.studio?.vm?.let { !it.showingProjects } == true,
+                onStart = { AdomiEngine.startCard(ctx, it) }, onCancel = { AdomiEngine.dismissCard() })
         }
 
         if (pending.isNotEmpty()) Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,6 +222,32 @@ private fun ChatPanel(go: (String) -> Unit) {
             if (busy) RoundButton(MaterialTheme.colorScheme.error, Color.White, Glyphs::stop, "إيقاف") { AdomiEngine.cancel() }
             else RoundButton(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Glyphs::send, "إرسال") { trySend() }
         }
+    }
+
+    if (picker) {
+        val projects = remember { AdomiEngine.savedProjects().sortedByDescending { it.modified } }
+        AlertDialog(
+            onDismissRequest = { picker = false },
+            title = { Text("اختيار مشروع للتعديل") },
+            text = {
+                if (projects.isEmpty()) Text("لا توجد مشاريع محفوظة بعد. ارسم شيئاً أولاً أو أنشئ مشروعاً من الاستوديو.")
+                else LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(projects, key = { it.id }) { p ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth().clickable { picker = false; AdomiEngine.editProject(ctx, p) },
+                        ) {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(p.detail + " · " + java.text.SimpleDateFormat("yyyy/MM/dd HH:mm", java.util.Locale.US).format(java.util.Date(p.modified)),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picker = false }) { Text("إغلاق") } },
+        )
     }
 
     if (consent) AlertDialog(

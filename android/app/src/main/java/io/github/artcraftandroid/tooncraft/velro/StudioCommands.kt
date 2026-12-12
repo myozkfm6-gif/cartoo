@@ -40,7 +40,15 @@ class StudioCommands(private val vm: CanvasViewModel) {
     suspend fun state(): AgentState = main { s.agentState() }
 
     /** يفتح لوحة إن لم تكن مفتوحة. [w]×[h] بكسل. */
-    suspend fun ensureCanvas(title: String, w: UInt = 1920u, h: UInt = 1080u, fps: UInt = 24u, checkpoint: suspend () -> Unit) {
+    suspend fun ensureCanvas(title: String, w: UInt = 1920u, h: UInt = 1080u, fps: UInt = 24u, fresh: Boolean = false, checkpoint: suspend () -> Unit) {
+        if (fresh && !vm.showingProjects && !vm.opening) {
+            // مشروع جديد بالمقاس المختار: يُحفظ المفتوح أولاً ثم يُغلق
+            log("حفظ المشروع المفتوح وإنشاء مشروع جديد ${w}×${h}")
+            main { vm.toProjects() }
+            var waited = 0
+            while (waited < 60_000 && (!vm.showingProjects || vm.leaving)) { delay(200); waited += 200; checkpoint() }
+            if (!vm.showingProjects) throw StudioException("تعذر حفظ المشروع المفتوح والانتقال لمشروع جديد.")
+        }
         if (!vm.showingProjects && !vm.opening) return
         if (vm.showingProjects && !vm.opening) {
             main { vm.create(ProjectConfig("VELRO - ${title.take(40)}", w, h, fps, false)) }
@@ -125,6 +133,17 @@ class StudioCommands(private val vm: CanvasViewModel) {
     }
 
     suspend fun save() { main { vm.save(); vm.changed() } }
+
+    /** إطار بإطار: رسم الإطار الحالي يبقى [hold] إطاراً ونسخة منه بعده، والإطار الحالي ينتقل للنسخة. */
+    suspend fun duplicateHeld(hold: Int): CommandResult =
+        result(main { s.agentDuplicateDrawingHeld(hold.coerceIn(1, 240).toUInt()).also { vm.changed() } }, "نسخة الإطار ${main { s.agentState().frame }}")
+
+    /** يحرك طبقة الرسم [index] في الإطار الحالي بالبكسل (خطوة تراجع واحدة). */
+    suspend fun moveLayer(index: UInt, dx: Float, dy: Float): CommandResult =
+        result(main { s.agentMoveLayer(index, dx, dy).also { vm.changed() } }, "تحريك الطبقة $index بمقدار ${dx.toInt()},${dy.toInt()}")
+
+    suspend fun setFps(fps: Int) { main { s.setFps(fps.coerceIn(1, 60).toUInt()); vm.changed() } }
+    suspend fun goToFirstFrame() { main { s.goToFrame(0u); vm.changed() } }
 
     private fun result(ok: Boolean, note: String) = CommandResult(ok, note).also { log((if (ok) "✔ " else "✘ ") + note) }
 

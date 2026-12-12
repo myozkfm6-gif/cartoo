@@ -40,6 +40,18 @@ class Pen(val width: Float, val height: Float, seed: Int) {
     val strokes = ArrayList<ArtStroke>()
     val fills = ArrayList<FillSeed>()
     var group = "رسم"
+    /** مدى خطوط وبذور تلوين كل شخصية (للتحريك: الشخصيات على طبقات فوق خلفية ثابتة). */
+    val actorStrokes = ArrayList<IntRange>()
+    val actorFills = ArrayList<IntRange>()
+
+    /** يرسم [block] ويسجل ما رسمه شخصيةً متحركة. */
+    fun <T> actor(block: Pen.() -> T): T {
+        val s0 = strokes.size; val f0 = fills.size
+        try { return block() } finally {
+            if (strokes.size > s0) actorStrokes.add(s0 until strokes.size)
+            if (fills.size > f0) actorFills.add(f0 until fills.size)
+        }
+    }
 
     private data class Xf(val ox: Float, val oy: Float, val s: Float, val flip: Boolean)
     private var xf = Xf(0f, 0f, 1f, false)

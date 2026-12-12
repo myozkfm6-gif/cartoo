@@ -33,6 +33,100 @@ object AdomiEngine {
 
     val messages: List<ChatMsg> get() = conversations.firstOrNull { it.id == activeId }?.messages ?: emptyList()
 
+    /** طلب رسم ينتظر خيارات البطاقة في المحادثة. */
+    data class DrawCard(val cid: String, val subject: String?, val images: List<Uri>, val understood: String)
+    var drawCard by mutableStateOf<DrawCard?>(null); private set
+
+    /** يعرض بطاقة الخيارات قبل الرسم (أو يرسم مباشرة إن عطّلها المستخدم). */
+    private fun requestDraw(ctx: Context, cid: String, subject: String?, images: List<Uri>) {
+        if (!AdomiPrefs.drawCard || studio == null) { startDrawing(ctx, cid, subject, images); return }
+        val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
+        val understood = if (subject != null && Art.understands(subject)) Art.describe(Art.parse(subject)) else subject ?: "ما اتفقنا عليه"
+        drawCard = DrawCard(cid, subject, images, understood)
+        addMsg(cid, ChatMsg(UUID.randomUUID().toString(), "assistant", "فهمت: «$understood». اختر من البطاقة تحت الشخصية والخلفية والتعبير والأسلوب والتحريك، أو اتركها «تلقائي»، ثم اضغط «ابدأ الرسم».", System.currentTimeMillis()))
+        persist()
+    }
+
+    fun startCard(ctx: Context, opts: io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions) {
+        val c = drawCard ?: return
+        if (busy) return
+        drawCard = null
+        startDrawing(ctx, c.cid, c.subject, c.images, null, opts)
+    }
+
+    /** مشاريع المستخدم المحفوظة (المستوى الأعلى من مكتبة المشاريع) لزر «اختيار مشروع للتعديل». */
+    fun savedProjects(): List<io.github.artcraftandroid.tooncraft.core.LibraryItem> = studio?.vm?.library?.let { lib ->
+        runCatching { lib.view().items.filter { it.kind == io.github.artcraftandroid.tooncraft.core.ItemKind.PROJECT } }.getOrDefault(emptyList())
+    } ?: emptyList()
+
+    /**
+     * يفتح مشروعاً محفوظاً ليعدّله أدومي: نسخة احتياطية من ملفه أولاً، ثم يحفظ المفتوح ويفتح المختار.
+     * أدومي بعدها يرسم على طبقات جديدة فقط ولا يلمس طبقات المستخدم، وكل خطوة قابلة للتراجع.
+     */
+    fun editProject(ctx: Context, item: io.github.artcraftandroid.tooncraft.core.LibraryItem) {
+        val link = studio ?: return
+        if (busy) return
+        val cid = activeId ?: UUID.randomUUID().toString().also { id ->
+            conversations = listOf(Conversation(id, "تعديل: ${item.name}".take(32), System.currentTimeMillis(), emptyList())) + conversations
+            activeId = id
+        }
+        val msgId = UUID.randomUUID().toString()
+        addMsg(cid, ChatMsg(msgId, "assistant", "أجهّز «${item.name}» للتعديل…", System.currentTimeMillis()))
+        busy = true
+        val app = ctx.applicationContext
+        activeTask = TaskCenter.launch("project", "فتح مشروع للتعديل") { control ->
+            try {
+                val vm = link.vm
+                val path = withContext(Dispatchers.Main) {
+                    (vm.library.tap(item.id) as? io.github.artcraftandroid.tooncraft.core.TapOutcome.OpenProject)?.path
+                } ?: throw StudioException("تعذر الوصول إلى ملف المشروع «${item.name}».")
+                // نسخة احتياطية قبل أي تعديل
+                val src = java.io.File(path)
+                val dir = java.io.File(app.filesDir, "velro-backups").apply { mkdirs() }
+                val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
+                val dst = java.io.File(dir, "${src.nameWithoutExtension}-$stamp" + (if (src.extension.isNotEmpty()) ".${src.extension}" else ""))
+                withContext(Dispatchers.IO) { if (src.isDirectory) src.copyRecursively(dst, overwrite = true) else src.copyTo(dst, overwrite = true) }
+                ErrorCenter.op("نسخة احتياطية قبل التعديل: ${dst.name}")
+                // قديمة لا تتراكم: نُبقي آخر 10 نسخ
+                dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(10)?.forEach { it.deleteRecursively() }
+                StudioCommands(vm).exclusive {
+                    if (!vm.showingProjects) {
+                        withContext(Dispatchers.Main) { vm.toProjects() }
+                        var waited = 0
+                        while (waited < 60_000 && (!vm.showingProjects || vm.leaving)) { kotlinx.coroutines.delay(200); waited += 200; control.checkpoint() }
+                        if (!vm.showingProjects) throw StudioException("تعذر حفظ المشروع المفتوح قبل فتح «${item.name}».")
+                    }
+                    withContext(Dispatchers.Main) { vm.message = null; vm.open(path) }
+                    var waited = 0
+                    while (waited < 60_000 && (vm.showingProjects || vm.opening) && vm.message == null) { kotlinx.coroutines.delay(200); waited += 200; control.checkpoint() }
+                    kotlinx.coroutines.delay(300)
+                    if (vm.showingProjects) throw StudioException("تعذر فتح «${item.name}». ${vm.message ?: ""}".trim())
+                }
+                withContext(Dispatchers.Main) {
+                    link.showStudio()
+                    setText(cid, msgId, "فتحت «${item.name}» للتعديل ✔ (${item.detail}).\nأخذت نسخة احتياطية أولاً: ${dst.name}.\nاكتب الآن الجزء الذي تريد تعديله أو إضافته، مثل «ارسم قطة» أو «غير اللون للأحمر» أو «أضف طبقة». أرسم على طبقات جديدة ولا ألمس طبقاتك، وتستطيع التراجع عن كل خطوة.")
+                }
+                "فتح ${item.name}"
+            } catch (e: Throwable) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    val msg = e.message ?: "تعذر فتح المشروع"
+                    ErrorCenter.record("المشاريع", "فشل فتح مشروع للتعديل", Severity.ERROR, msg, e)
+                    withContext(Dispatchers.Main) { setText(cid, msgId, msg, error = true) }
+                }
+                throw e
+            } finally {
+                withContext(Dispatchers.Main + kotlinx.coroutines.NonCancellable) { busy = false; activeTask = null; persist() }
+            }
+        }
+    }
+
+    fun dismissCard() {
+        val c = drawCard ?: return
+        drawCard = null
+        addMsg(c.cid, ChatMsg(UUID.randomUUID().toString(), "assistant", "تمام، ألغيت طلب الرسم.", System.currentTimeMillis()))
+        persist()
+    }
+
     fun init(c: Context) {
         if (ready) return
         ready = true
@@ -100,9 +194,12 @@ object AdomiEngine {
             if (pc == cid) addMsg(cid, ChatMsg(UUID.randomUUID().toString(), "assistant", "تمام، ألغيت الأوامر الحساسة ولم أنفذها.", System.currentTimeMillis()))
         }
         val wantsStart = startDraw.containsMatchIn(n)
+        // البطاقة معروضة و«ابدأ الرسم» مكتوبة: نبدأ بالخيارات التلقائية
+        if (wantsStart && drawCard?.cid == cid) { startCard(ctx, io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions()); return }
+        drawCard?.let { if (it.cid == cid) drawCard = null }
         val direct = directDraw.find(n)
         val subject = if (wantsStart) null else direct?.groupValues?.get(1)?.trim()
-        if (wantsStart || !subject.isNullOrBlank()) startDrawing(ctx, cid, subject, images)
+        if (wantsStart || !subject.isNullOrBlank()) requestDraw(ctx, cid, subject, images)
         else startChat(ctx, cid, text, images)
     }
 
@@ -141,7 +238,7 @@ object AdomiEngine {
                 ?: io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)
             // سؤال عن الرسم ← معرفة؛ وصف مشهد بلا سؤال ← رسم
             val asks = Regex("(^|\\s)(كيف|شلون|شنو|ليش|لماذا|علمني|اشرح|نصيحه|نصائح|طريقه|how|what|why|tips|explain)(\\s|$)|[؟?]").containsMatchIn(Art.norm(text) + (if (text.contains('؟') || text.contains('?')) " ?" else ""))
-            if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
+            if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { requestDraw(ctx, cid, text, images); return }
             // أوامر الاستوديو المفهومة بلا مزود: تراجع، لون، حجم، أداة، طبقات، تشغيل، حفظ...
             val offline = if (asks) emptyList() else io.github.artcraftandroid.tooncraft.velro.tools.OfflineCommands.parse(text)
             if (offline.isNotEmpty() && studio != null) {
@@ -234,7 +331,7 @@ object AdomiEngine {
         }
     }
 
-    private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>, fixed: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = null) {
+    private fun startDrawing(ctx: Context, cid: String, subject: String?, images: List<Uri>, fixed: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = null, opts: io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions = io.github.artcraftandroid.tooncraft.velro.draw.art.DrawOptions()) {
         val link = studio
         val stateId = UUID.randomUUID().toString()
         android.util.Log.i("VELRO", "draw request: studio=${link != null}")
@@ -249,7 +346,7 @@ object AdomiEngine {
         val title = "رسم: ${subject ?: "حسب نقاشنا"}".take(48)
         // المشهد المختار يُحفظ: إعادة المحاولة بعد إلغاء أو فشل تكمل الرسم نفسه من آخر خطوة ناجحة
         var chosen: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = fixed
-        val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images, chosen) }) { control ->
+        val taskId = TaskCenter.launch("draw", title, retry = { if (!busy) startDrawing(ctx, cid, subject, images, chosen, opts) }) { control ->
             try {
                 val pid = AdomiPrefs.providerId
                 val online = AdomiPrefs.hasProvider()
@@ -258,8 +355,11 @@ object AdomiEngine {
                 // كل طلب يُرسم بترتيب مختلف قليلاً (أماكن العناصر، والحيوان المختار لكلمة «حيوان»)، فإعادة الطلب تعطي رسماً جديداً
                 val variety = userText.hashCode() * 31 + (System.currentTimeMillis() / 1000L).toInt()
                 // 1) مكتبة أدومي الذاتية أولاً: سريعة، لا تحتاج إنترنت، ولا تنكسر خطتها
+                val free = opts.method == io.github.artcraftandroid.tooncraft.velro.draw.art.DrawMethod.FREE && online
+                // الخيارات المحددة في البطاقة (شخصية، خلفية، لون) تكفي لرسم من المكتبة حتى لو لم تُفهم الجملة
+                val chosenInCard = opts.character != null || opts.backdrop != null || opts.paper != null
                 var spec: io.github.artcraftandroid.tooncraft.velro.draw.art.SceneSpec? = fixed
-                    ?: if (images.isEmpty() && Art.understands(userText)) Art.parse(userText, variety) else null
+                    ?: if (!free && images.isEmpty() && (Art.understands(userText) || opts.method == io.github.artcraftandroid.tooncraft.velro.draw.art.DrawMethod.PLANNED || chosenInCard)) Art.parse(userText, variety) else null
                 var request = subject ?: ""
                 if (spec == null && online) {
                     val encoded = images.map { ImageUtil.toDataUri(app, it) }
@@ -275,7 +375,7 @@ object AdomiEngine {
                     control.checkpoint()
                     // 2) النموذج يختار من مكتبة أدومي (رد قصير من أسطر بسيطة لا ينكسر مثل JSON)
                     TaskCenter.update(control.id, 0.04f, "أدومي يختار عناصر المشهد")
-                    spec = runCatching {
+                    if (!free) spec = runCatching {
                         val reply = AdomiClient.chat(pid, listOf(AiMessage("system", Art.specPrompt() + "\n\n" + io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.forPlanner()), AiMessage("user", request)), useVision = false, maxTokens = 220, temperature = 0.3f)
                         Art.parseSpec(reply, subject ?: request, request.hashCode())
                     }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; ErrorCenter.op("تعذر اختيار المشهد من النموذج: ${it.message}") }.getOrNull()
@@ -283,14 +383,18 @@ object AdomiEngine {
                 }
                 control.checkpoint()
                 if (spec == null && !online) spec = Art.parse(userText, variety)
+                if (fixed == null) spec = spec?.let { opts.apply(it) }
                 withContext(Dispatchers.Main) {
                     setText(cid, stateId, if (spec != null) "أرسم «${Art.describe(spec!!)}» بالاستوديو الآن…" else "أخطط للرسم جزءاً جزءاً وأرسمه في الاستوديو الآن…")
                     link.showStudio()
                 }
-                val lineSize = AdomiPrefs.lineSize
+                val lineSize = (AdomiPrefs.lineSize * opts.style.lineScale).coerceIn(1.5f, 40f)
+                val canvas = opts.size.w to opts.size.h
                 if (spec != null) {
                     chosen = spec
-                    val r = DrawingBridge.runArt(link.vm, spec!!, lineSize, control) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
+                    val animate = opts.motion.available && opts.motion != io.github.artcraftandroid.tooncraft.velro.draw.art.Motion.STILL
+                    val r = if (animate) DrawingBridge.runAnimated(link.vm, spec!!, lineSize, opts.motion, control, canvas, opts.newProject) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
+                        else DrawingBridge.runArt(link.vm, spec!!, lineSize, control, canvas, opts.newProject) { p, note -> TaskCenter.update(control.id, 0.05f + 0.95f * p, note) }
                     val unknown = Art.unknownWords(userText)
                     val extra = buildString {
                         if (r.strokesRefused > 0) append("\nرفض المحرك ${r.strokesRefused} خطاً.")
@@ -298,7 +402,10 @@ object AdomiEngine {
                         if (unknown.isNotEmpty() && !online) append("\nكلمات ما أعرف أرسمها بعد بدون مزود: ${unknown.joinToString("، ")}. أضف مزوداً من الإعدادات أو اختر من: قطة، كلب، أرنب، دب، طائر، سمكة، بطة، ثعلب، أسد، خروف، بطريق، ضفدع، باندا، ولد، بنت، بيت، شجرة، سيارة، قلعة، قارب، منطاد، قوس قزح، رجل ثلج، فطر، مظلة، وخلفيات: حديقة، جبال، غابة، بحر، نهر وشلال، بحيرة بين الجبال، تحت الماء، مدينة، قرية، صحراء، ثلج، فضاء، غرفة، ومطر أو ثلج يتساقط.")
                     }
                     withContext(Dispatchers.Main) {
-                        setText(cid, stateId, "انتهى رسم «${r.title}» بأسلوب الأنمي: ${r.strokesDrawn} خطاً بحجم ${lineSize.toInt()} و${r.fillsDone} تلويناً على طبقتين (خطوط وألوان).$extra\n${DrawingBridge.lastQuality?.summary().orEmpty()}\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
+                        val how = if (r.frames > 1) "${r.frames} إطارات (الخلفية ثابتة والشخصيات تتحرك على طبقتين فوقها). اضغط تشغيل في الاستوديو لترى الحركة" else "طبقتين (خطوط وألوان)"
+                        val chosenTxt = opts.summary().let { if (it.isBlank()) "" else "\nالخيارات: $it." }
+                        val skippedTxt = if (opts.motion == io.github.artcraftandroid.tooncraft.velro.draw.art.Motion.BONES) "\n${opts.motion.note}" else ""
+                        setText(cid, stateId, "انتهى رسم «${r.title}»: ${r.strokesDrawn} خطاً بحجم ${"%.1f".format(lineSize)} و${r.fillsDone} تلويناً على $how.$chosenTxt$skippedTxt$extra\n${DrawingBridge.lastQuality?.summary().orEmpty()}\nكل خط خطوة تراجع مستقلة، وتستطيع التعديل بالفرش والطبقات.")
                     }
                     return@launch "رسم ${r.title}"
                 }

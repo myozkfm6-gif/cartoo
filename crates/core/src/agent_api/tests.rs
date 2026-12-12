@@ -165,3 +165,33 @@ fn lines_and_colours_on_their_own_layers_fill_by_the_lines_layer() {
     assert!(inside[3] > 0 && inside[2] > inside[0], "{inside:?}");
     assert_eq!(colour_at(20, 20)[3], 0);
 }
+
+#[test]
+fn frame_by_frame_copies_hold_and_a_moved_layer_moves_only_on_its_copy() {
+    let s = session();
+    s.set_colour(0x000000);
+    s.agent_set_brush_px(8.0);
+    assert!(s.agent_stroke(line((100.0, 150.0), (300.0, 150.0), 40)).ok);
+    assert_eq!(s.agent_state().frame, 1);
+    // the 10-frame drawing is cut to 2 frames and a copy of 2 frames follows it
+    assert!(s.agent_duplicate_drawing_held(2));
+    assert_eq!(s.agent_state().frame, 3, "the current frame moves to the copy");
+    let lengths = |s: &Session| {
+        s.with(|st| st.editor.clip().map(|c| c.layers[0].drawings.iter().map(|d| (d.start, d.length)).collect::<Vec<_>>()))
+    };
+    assert_eq!(lengths(&s), Some(vec![(1, 2), (3, 2)]));
+    // the copy holds the stroke too
+    assert!(pixel(&s, 200, 150)[3] > 0);
+    // moving its layer moves that copy only, as one undo step
+    let pos = |s: &Session| s.with(|st| st.editor.current_drawing().map(|d| d.layers[0].transform.position.y)).unwrap();
+    let (steps, was) = (s.agent_state().undo_steps, pos(&s));
+    assert!(s.agent_move_layer(0, 0.0, -12.0));
+    assert_eq!(s.agent_state().undo_steps, steps + 1);
+    assert!((pos(&s) - (was - 12.0)).abs() < 1e-3, "moved 12 pixels up");
+    s.with(|st| st.editor.go_to_frame(1));
+    assert!((pos(&s) - was).abs() < 1e-3, "the first drawing has not moved");
+    // a layer that isn't there, or no move at all, is refused
+    assert!(!s.agent_move_layer(7, 0.0, 5.0));
+    assert!(!s.agent_move_layer(0, 0.0, 0.0));
+    assert!(!s.agent_move_layer(0, f32::NAN, 0.0));
+}

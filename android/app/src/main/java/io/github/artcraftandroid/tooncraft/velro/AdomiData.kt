@@ -66,6 +66,11 @@ object AdomiPrefs {
         ed.apply()
     }
 
+    /** بطاقة خيارات الرسم قبل كل رسم (الافتراضي: تظهر). */
+    var drawCard: Boolean
+        get() = sp.getBoolean("draw_card", true)
+        set(v) = sp.edit().putBoolean("draw_card", v).apply()
+
     /** حجم خط الرسم الذاتي بالبكسل (الافتراضي 8 كما طلب المستخدم). */
     var lineSize: Float
         get() = sp.getFloat("line_size", 8f)

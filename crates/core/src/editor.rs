@@ -4367,6 +4367,32 @@ impl Editor {
         })
     }
 
+    /// VELRO's assistant animating frame by frame: the selected row's drawing on the current frame
+    /// is held `hold` frames and a copy of it, `hold` frames long too, goes right after it (a
+    /// longer drawing is cut there, later ones move along); the current frame moves to the copy.
+    /// One undo step; false on an empty frame or a row that holds no drawings.
+    pub fn duplicate_drawing_held(&mut self, hold: u32) -> bool {
+        let hold = hold.clamp(1, 240);
+        self.step(Step::DrawingDuplicated, |e| {
+            let (k, frame) = (e.layer, e.frame);
+            let Some(row) = e.clip().and_then(|c| c.layers.get(k)) else { return false };
+            if !row.holds_drawings() {
+                return false;
+            }
+            let Some(i) = row.drawing_at(frame) else { return false };
+            let Some(d) = row.drawings.get(i).cloned() else { return false };
+            let copy = e.project.copy_drawing(&d);
+            let Some(row) = e.clip_mut().and_then(|c| c.layers.get_mut(k)) else { return false };
+            if d.length < hold {
+                row.extend(i, hold - d.length);
+            }
+            let at = d.start.saturating_add(hold);
+            row.insert(Drawing { start: at, length: hold, ..copy });
+            e.frame = at;
+            true
+        })
+    }
+
     /// The drawing menu's Add Drawing, and the empty frame's Add Drawing and Duplicate Drawing: a
     /// new drawing (blank, or with `copy` a copy of the one on the current frame or before it) on
     /// the selected row alone, placed as Add Drawing places one; the current frame stays. One undo

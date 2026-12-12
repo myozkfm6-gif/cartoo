@@ -4,10 +4,10 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** عنصر مطلوب في المشهد. [where]: "sky" أو "ground" أو null (حسب النوع). */
-data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY, val hair: Int? = null)
+data class ItemSpec(val kind: String, val count: Int = 1, val colour: Int? = null, val big: Boolean = false, val small: Boolean = false, val mood: Mood = Mood.HAPPY, val hair: Int? = null, val mirror: Boolean? = null)
 
 /** وصف المشهد: الخلفية، الوقت، والعناصر. */
-data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR)
+data class SceneSpec(val backdrop: Backdrop, val time: TimeOfDay, val items: List<ItemSpec>, val title: String, val seed: Int, val weather: Weather = Weather.CLEAR, val paper: Int? = null, val dropDecor: Boolean = false)
 
 /** مجموعة ضربات وتلوينات مسماة (ترسم معاً ويُبلغ عنها كخطوة). */
 data class ArtGroup(val name: String, val strokes: List<ArtStroke>)
@@ -47,6 +47,7 @@ object Composer {
         return out.toList()
     }
 
+    val characterKinds: Set<String> get() = characters.keys
     private val characters = mapOf(
         "cat" to listOf("قط", "قطه", "قطط", "بزون", "بزونه", "بزازين", "هر", "هره", "cat", "kitten", "kitty"),
         "dog" to listOf("كلب", "جلب", "كلاب", "جراو", "جرو", "dog", "puppy"),
@@ -276,12 +277,49 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
 
     // ─────────────── الرسم ───────────────
 
-    fun compose(spec: SceneSpec, width: Float = 1000f, height: Float = 562.5f): Composition {
+    fun compose(spec: SceneSpec, width: Float = 1000f, height: Float = 562.5f): Composition = finish(spec, draw(spec, width, height))
+
+    /** المقدمة (الشخصيات) والخلفية منفصلتان: الخلفية كاملة بلا شخصيات، والشخصيات بتلوين محسوب على خطوطها وحدها. */
+    data class Layered(val background: Composition, val actors: Composition)
+
+    fun composeLayered(spec: SceneSpec, width: Float = 1000f, height: Float = 562.5f): Layered {
+        val human = spec.items.any { it.kind in setOf("girl", "boy", "adomi", "robot") }
+        val bgSpec = spec.copy(items = spec.items.filter { it.kind !in characters.keys && !(human && it.kind == "umbrella") })
+        val bg = compose(bgSpec, width, height)
+        val full = draw(spec, width, height)
+        val idx = full.actorStrokes.flatMap { it.toList() }.toSet()
+        val seeds = full.actorFills.flatMap { r -> r.map { full.fills[it] } }
+        val strokes = full.strokes.filterIndexed { i, _ -> i in idx }
+        val res = FillResolver(width, height)
+        res.draw(strokes)
+        val (fills, skipped) = res.resolve(seeds)
+        val pockets = res.pockets(seeds = seeds)
+        return Layered(bg, Composition(spec.title, groupsOf(strokes), fills + pockets, skipped, spec))
+    }
+
+    private fun finish(spec: SceneSpec, pen: Pen): Composition {
+        val res = FillResolver(pen.width, pen.height)
+        res.draw(pen.strokes)
+        val (fills, skipped) = res.resolve(pen.fills)
+        val pockets = res.pockets(seeds = pen.fills)
+        return Composition(spec.title, groupsOf(pen.strokes), fills + pockets, skipped, spec)
+    }
+
+    private fun groupsOf(strokes: List<ArtStroke>): List<ArtGroup> {
+        val groups = ArrayList<ArtGroup>()
+        for (s in strokes) {
+            val last = groups.lastOrNull()
+            if (last != null && last.name == s.group) groups[groups.size - 1] = last.copy(strokes = last.strokes + s) else groups.add(ArtGroup(s.group, listOf(s)))
+        }
+        return groups
+    }
+
+    private fun draw(spec: SceneSpec, width: Float, height: Float): Pen {
         val pen = Pen(width, height, spec.seed)
         // قوس قزح يُرسم مع السماء قبل الجبال
         val castle = spec.items.firstOrNull { it.kind == "castle" }
         val stage = Backgrounds.draw(pen, spec.backdrop, spec.time,
-            if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null, spec.weather)
+            if (castle != null && spec.backdrop == Backdrop.CASTLE) { p, pk, pal -> Props.castle(p, pk.x, pk.y + 4f, if (castle.big) 0.75f else 0.6f, pal) } else null, spec.weather, spec.paper)
         val sky = spec.items.filter { it.kind in setOf("rainbow", "cloud", "star", "balloon", "butterfly", "kite", "airplane") }
         val ground = spec.items.filter { it !in sky }.toMutableList()
         // الغابة بلا أشجار ليست غابة: نضيف صفاً من الأشجار في العمق إن لم يطلبها المستخدم
@@ -294,17 +332,16 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
         // الطقس قبل الشخصيات والأشياء: تحجبه أجسامها فلا تقع قطرة على وجه
         if (spec.weather != Weather.CLEAR) pen.named(if (spec.weather == Weather.RAIN) "المطر" else "الثلج المتساقط") { Backgrounds.weather(pen, spec.weather, width, height) }
         layout(pen, stage, ground)
-        // التلوين المؤكد
-        val res = FillResolver(width, height)
-        res.draw(pen.strokes)
-        val (fills, skipped) = res.resolve(pen.fills)
-        val pockets = res.pockets(seeds = pen.fills)
-        val groups = ArrayList<ArtGroup>()
-        for (s in pen.strokes) {
-            val last = groups.lastOrNull()
-            if (last != null && last.name == s.group) groups[groups.size - 1] = last.copy(strokes = last.strokes + s) else groups.add(ArtGroup(s.group, listOf(s)))
+        // الأسلوب البسيط: بلا خطوط زخرفية (لا تغلق مناطق التلوين، فحذفها لا يكسر التلوين)
+        if (spec.dropDecor) {
+            val keep = pen.strokes.withIndex().filter { it.value.structural }.map { it.index }
+            val remap = HashMap<Int, Int>(); keep.forEachIndexed { k, i -> remap[i] = k }
+            val ranges = pen.actorStrokes.map { r -> r.mapNotNull { remap[it] } }.filter { it.isNotEmpty() }.map { it.first()..it.last() }
+            val kept = keep.map { pen.strokes[it] }
+            pen.strokes.clear(); pen.strokes.addAll(kept)
+            pen.actorStrokes.clear(); pen.actorStrokes.addAll(ranges)
         }
-        return Composition(spec.title, groups, fills + pockets, skipped, spec)
+        return pen
     }
 
     private fun drawSkyItem(p: Pen, st: Stage, it: ItemSpec) {
@@ -381,10 +418,10 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             var tries = 0
             while (!free(tx, hw) && tries < 8) { tx += if (tx < w / 2f) hw else -hw; tries++ }
             taken.add(tx - hw to tx + hw)
-            placed.add(Placed(s, tx, base, sc, n > 1 && tx > w / 2f, hw))
+            placed.add(Placed(s, tx, base, sc, s.mirror ?: (n > 1 && tx > w / 2f), hw))
         }
         // من الخلف للأمام: الأعلى قاعدةً أولاً
-        for (pl in placed.sortedBy { it.base }) {
+        for (pl in placed.sortedBy { it.base }) p.actor0(pl.spec.kind in characters.keys) {
             if (umbrella != null && pl.spec === holder) {
                 // يد الشخصية تمسك العصا والقبة فوق الرأس؛ تُرسم قبل الشخصية فلا تمر العصا فوق وجهها
                 val hx = pl.x + (if (pl.flip) -44f else 44f) * pl.scale
@@ -394,6 +431,8 @@ Rules: one SCENE line; 1 to 6 ITEM lines; the main character first; match the us
             drawItem(p, st, pl)
         }
     }
+
+    private inline fun Pen.actor0(isActor: Boolean, crossinline block: () -> Unit) { if (isActor) actor { block() } else block() }
 
     private fun drawItem(p: Pen, st: Stage, pl: Placed) {
         val s = pl.spec; val x = pl.x; val y = pl.base; val sc = pl.scale

@@ -43,13 +43,13 @@ class Stage(
 object Backgrounds {
 
     /** [onPeak]: يُرسم على قمة الجبال الوسطى قبل التلال (القلعة)، فتحجب التلال قاعدته. */
-    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay, onPeak: ((Pen, Pt, Palette) -> Unit)? = null, weather: Weather = Weather.CLEAR): Stage {
+    fun draw(p: Pen, kind: Backdrop, time: TimeOfDay, onPeak: ((Pen, Pt, Palette) -> Unit)? = null, weather: Weather = Weather.CLEAR, paper: Int? = null): Stage {
         val base = Palettes.of(if (kind == Backdrop.SPACE) TimeOfDay.NIGHT else time)
         val pal = if (weather == Weather.RAIN) overcast(base) else base
         val w = p.width; val h = p.height
         return when (kind) {
             Backdrop.SPACE -> space(p, pal, w, h)
-            Backdrop.PLAIN -> plain(p, pal, w, h, time)
+            Backdrop.PLAIN -> plain(p, pal, w, h, time, paper)
             Backdrop.ROOM -> room(p, pal, w, h, time)
             Backdrop.UNDERWATER -> underwater(p, pal, w, h, time)
             else -> landscape(p, kind, pal, time, w, h, onPeak, weather)
@@ -577,12 +577,14 @@ object Backgrounds {
         return Stage(w, h, pal, TimeOfDay.NIGHT, Backdrop.SPACE, h * 0.5f, { h * 0.62f }, floating = true)
     }
 
-    private fun plain(p: Pen, pal: Palette, w: Float, h: Float, time: TimeOfDay): Stage {
+    private fun plain(p: Pen, pal: Palette, w: Float, h: Float, time: TimeOfDay, paper: Int? = null): Stage {
         p.named("الخلفية") {
             val floor = h * 0.72f
-            p.line(listOf(Pt(-25f, floor), Pt(w + 25f, floor)), colour = Palettes.shade(pal.sky[3], 0.85f), wobble = 0.3f)
-            p.fillAt(Palettes.mix(pal.sky[4], 0xFFFFFF, 0.4f), Pt(w / 2f, 30f), Pt(60f, 30f))
-            p.fillAt(Palettes.mix(pal.ground, 0xFFFFFF, 0.35f), Pt(w / 2f, h - 15f), Pt(60f, h - 15f))
+            val wall = paper ?: Palettes.mix(pal.sky[4], 0xFFFFFF, 0.4f)
+            val ground = paper?.let { Palettes.shade(it, 0.86f) } ?: Palettes.mix(pal.ground, 0xFFFFFF, 0.35f)
+            p.line(listOf(Pt(-25f, floor), Pt(w + 25f, floor)), colour = paper?.let { Palettes.shade(it, 0.7f) } ?: Palettes.shade(pal.sky[3], 0.85f), wobble = 0.3f)
+            p.fillAt(wall, Pt(w / 2f, 30f), Pt(60f, 30f))
+            p.fillAt(ground, Pt(w / 2f, h - 15f), Pt(60f, h - 15f))
         }
         return Stage(w, h, pal, time, Backdrop.PLAIN, h * 0.72f, { h * 0.72f })
     }
