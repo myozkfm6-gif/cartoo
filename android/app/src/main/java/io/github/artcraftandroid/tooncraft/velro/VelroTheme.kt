@@ -31,13 +31,23 @@ data class VelroPalette(
     val border: Color,
     val error: Color,
     val success: Color,
+    /** لون الكتابة فوق اللون الأساسي (الأزرار). */
+    val onPrimary: Color = if (dark) Color(0xFF2A1708) else Color.White,
 )
 
 /**
- * الاتجاهات البصرية الثلاثة (يختار المستخدم واحداً من الإعدادات):
- * 0 «ليل ڤيلرو» ألوان الوثيقة الرئيسية، 1 «جرافيت دافئ» ألوان خطة التطوير الأولى، 2 «كريمي» فاتح للنهار.
+ * الاتجاهات البصرية (يختار المستخدم واحداً من الإعدادات):
+ * 0 «شفق بنفسجي» الافتراضي: داكن فاخر بالبنفسجي العميق والنيلي ولمسات أزرق سماوي متوهجة،
+ * 1 «ليل ڤيلرو» البرتقالي، 2 «جرافيت دافئ»، 3 «كريمي» فاتح للنهار، 4 حسب النظام.
  */
 object VelroPalettes {
+    val Aurora = VelroPalette(
+        "شفق بنفسجي", true,
+        background = Color(0xFF120F26), surface = Color(0xFF1D1940), elevated = Color(0xFF29245A),
+        primary = Color(0xFF8E72FF), primarySoft = Color(0xFFB8A6FF), accent = Color(0xFF5CC8FF),
+        text = Color(0xFFEEEBFF), muted = Color(0xFFAAA4D6), border = Color(0xFF3F3878),
+        error = Color(0xFFFF7A8A), success = Color(0xFF6EE7B7), onPrimary = Color.White,
+    )
     val Night = VelroPalette(
         "ليل ڤيلرو", true,
         background = Color(0xFF1B2028), surface = Color(0xFF262D36), elevated = Color(0xFF303945),
@@ -59,24 +69,32 @@ object VelroPalettes {
         text = Color(0xFF2A241E), muted = Color(0xFF6B5F55), border = Color(0xFFD8CBBB),
         error = Color(0xFFB3261E), success = Color(0xFF2E7D4F),
     )
-    val all = listOf(Night, Graphite, Cream)
+    val all = listOf(Aurora, Night, Graphite, Cream)
 
-    /** 0..2 اختيار ثابت، 3 = حسب النظام (ليل في الوضع الليلي وكريمي في النهاري). */
+    /** 0..3 اختيار ثابت، 4 = حسب النظام (الشفق في الوضع الليلي والكريمي في النهاري). */
     var choice by mutableIntStateOf(-1)
+
+    /** الاتجاه المعروض الآن (تقرؤه الرسوم والتوهجات). */
+    var active by androidx.compose.runtime.mutableStateOf(Aurora)
+        private set
 
     fun current(systemDark: Boolean): VelroPalette {
         if (choice < 0) choice = AdomiPrefs.theme
-        return when (choice) { 0, 1, 2 -> all[choice]; else -> if (systemDark) Night else Cream }
+        val p = if (choice in all.indices) all[choice] else if (systemDark) Aurora else Cream
+        if (active != p) active = p
+        return p
     }
 
     fun choose(i: Int) { choice = i; AdomiPrefs.theme = i }
 }
 
-/** ألوان ثابتة تستعملها الرسوم (الأيقونات والتوهج): البرتقالي واحد في كل الاتجاهات. */
+/** ألوان الرسوم (الأيقونات والتوهج): تتبع الاتجاه البصري المختار. */
 object VelroColors {
-    val Orange = Color(0xFFF28B45)
-    val OrangeLight = Color(0xFFE9A36F)
-    val Teal = Color(0xFF79BDB5)
+    /** اللون الأساسي للاتجاه الحالي (البنفسجي في «الشفق»، البرتقالي في «ليل ڤيلرو»). */
+    val Orange: Color get() = VelroPalettes.active.primary
+    val OrangeLight: Color get() = VelroPalettes.active.primarySoft
+    /** لون التمييز (الأزرق السماوي في «الشفق»). */
+    val Teal: Color get() = VelroPalettes.active.accent
 }
 
 val LocalVelroPalette = compositionLocalOf { VelroPalettes.Night }
@@ -94,7 +112,7 @@ fun VelroTheme(content: @Composable () -> Unit) {
     val reduce = remember(context) {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
-    val onPrimary = if (p.dark) Color(0xFF2A1708) else Color.White
+    val onPrimary = p.onPrimary
     val scheme = if (p.dark) darkColorScheme(
         primary = p.primary, onPrimary = onPrimary,
         primaryContainer = p.primary.copy(alpha = 0.28f).compositeOver(p.surface), onPrimaryContainer = p.text,

@@ -1,5 +1,7 @@
 package io.github.artcraftandroid.tooncraft.velro.device
 
+import androidx.compose.ui.graphics.toArgb
+import io.github.artcraftandroid.tooncraft.velro.VelroPalettes
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -118,14 +120,14 @@ class FloatingAdomi : Service() {
             val w = width.toFloat(); val h = height.toFloat()
             p.style = Paint.Style.FILL
             p.color = 0x55000000; cv.drawCircle(w / 2, h / 2 + dp(2), w / 2 - dp(3), p)
-            p.color = 0xFFF28B45.toInt(); cv.drawCircle(w / 2, h / 2, w / 2 - dp(4), p)
+            p.color = VelroPalettes.active.primary.toArgb(); cv.drawCircle(w / 2, h / 2, w / 2 - dp(4), p)
             p.color = 0xFF22252B.toInt(); cv.drawRoundRect(RectF(w * 0.22f, h * 0.3f, w * 0.78f, h * 0.7f), w * 0.14f, w * 0.14f, p)
             p.color = 0xFFF0E8DC.toInt()
             if (blink) { p.strokeWidth = dp(2).toFloat(); cv.drawLine(w * 0.34f, h * 0.46f, w * 0.44f, h * 0.46f, p); cv.drawLine(w * 0.56f, h * 0.46f, w * 0.66f, h * 0.46f, p) }
             else { cv.drawCircle(w * 0.39f, h * 0.46f, w * 0.055f, p); cv.drawCircle(w * 0.61f, h * 0.46f, w * 0.055f, p) }
             p.style = Paint.Style.STROKE; p.strokeWidth = dp(2).toFloat(); p.strokeCap = Paint.Cap.ROUND
             cv.drawArc(RectF(w * 0.4f, h * 0.48f, w * 0.6f, h * 0.62f), 20f, 140f, false, p)
-            if (AdomiEngine.busy) { p.color = 0xFFE9A36F.toInt(); p.strokeWidth = dp(3).toFloat(); cv.drawArc(RectF(dp(3).toFloat(), dp(3).toFloat(), w - dp(3), h - dp(3)), (System.currentTimeMillis() / 4 % 360).toFloat(), 90f, false, p) }
+            if (AdomiEngine.busy) { p.color = VelroPalettes.active.accent.toArgb(); p.strokeWidth = dp(3).toFloat(); cv.drawArc(RectF(dp(3).toFloat(), dp(3).toFloat(), w - dp(3), h - dp(3)), (System.currentTimeMillis() / 4 % 360).toFloat(), 90f, false, p) }
         }
     }
 

@@ -1654,11 +1654,13 @@ pub fn export_save_choices(result: crate::export::ExportResult, gallery: bool) -
 }
 
 /// The folder in the device's pictures or movies an export saved there goes into (under the
-/// system's Pictures or Movies).
+/// system's Pictures or Movies): VELRO's own, «استوديو ڤيلرو» (VELRO Studio).
+pub const GALLERY_FOLDER: &str = "استوديو ڤيلرو";
+
 #[uniffi::export]
 pub fn export_gallery_folder(result: crate::export::ExportResult) -> String {
     let top = if result.mime.starts_with("video/") { "Movies" } else { "Pictures" };
-    format!("{top}/ToonCraft")
+    format!("{top}/{GALLERY_FOLDER}")
 }
 
 /// A save dialog's file type for an export: what the type is called and its ending.
@@ -1766,10 +1768,10 @@ mod tests {
                 (SaveTarget::Discard, "Discard".to_owned())
             ]
         );
-        assert_eq!(export_gallery_folder(movie.clone()), "Movies/ToonCraft");
+        assert_eq!(export_gallery_folder(movie.clone()), "Movies/استوديو ڤيلرو");
         let gif = made("image/gif", false);
         assert!(export_fits_gallery(gif.clone()));
-        assert_eq!(export_gallery_folder(gif), "Pictures/ToonCraft");
+        assert_eq!(export_gallery_folder(gif), "Pictures/استوديو ڤيلرو");
         // no gallery (the desktop, older systems), a sequence's folder, a project or a PSD: a folder
         assert_eq!(targets(&movie, false)[0], (SaveTarget::Folder, "Save".to_owned()));
         for r in [made("image/png", true), made("application/octet-stream", false), made(PSD_MIME, false)] {

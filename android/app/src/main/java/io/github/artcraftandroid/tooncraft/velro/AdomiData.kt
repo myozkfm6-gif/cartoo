@@ -101,10 +101,10 @@ object AdomiPrefs {
         get() = sp.getInt("section", 0)
         set(v) = sp.edit().putInt("section", v).apply()
 
-    /** الاتجاه البصري: 0 ليل ڤيلرو، 1 جرافيت دافئ، 2 كريمي، 3 حسب النظام. */
+    /** الاتجاه البصري: 0 شفق بنفسجي (الافتراضي)، 1 ليل ڤيلرو، 2 جرافيت دافئ، 3 كريمي، 4 حسب النظام. */
     var theme: Int
-        get() = sp.getInt("theme", 0)
-        set(v) = sp.edit().putInt("theme", v).apply()
+        get() = sp.getInt("theme2", 0)
+        set(v) = sp.edit().putInt("theme2", v).apply()
 
     var haptics: Boolean
         get() = sp.getBoolean("haptics", true)
