@@ -216,9 +216,112 @@ object Characters {
         }
     }
 
-    /** أدومي: روبوت صغير ودود بلون ڤيلرو البرتقالي. */
-    fun adomi(p: Pen, x: Float, y: Float, s: Float, mood: Mood = Mood.HAPPY) = p.at(x, y, s) {
+    /**
+     * أدومي كما في صورته المرجعية (ورقة الشخصية في docs/ADOMI_CHARACTER_AR.md):
+     * ولد كرتوني برأس كبير مربع مستدير الزوايا، شعر أسود مجعد كخربشة حلقات فوق الرأس وعلى جانبيه،
+     * بشرة سمراء فاتحة، عينان مغمضتان مبتسمتان كقوسين، حاجبان قوسيان، أنف دائري بلفة، ابتسامة واسعة
+     * بفم وردي إلى يسار الوجه (زاوية ثلاثة أرباع)، قميص عنابي بكم قصير، ذراعان متقاطعتان،
+     * بنطال أبيض، حذاء بني. الخطوط سوداء بسماكة واحدة والألوان مسطحة.
+     */
+    fun adomi(p: Pen, x: Float, y: Float, s: Float, mood: Mood = Mood.HAPPY, flip: Boolean = false) = p.at(x, y, s * 0.74f, flip) {
         named("أدومي") {
+            val skin = ADOMI_SKIN; val shirt = ADOMI_SHIRT; val pants = ADOMI_PANTS; val shoes = ADOMI_SHOES
+            // الحذاء
+            shape(listOf(Pt(-50f, -4f), Pt(-48f, -22f), Pt(-20f, -24f), Pt(-12f, -8f), Pt(-20f, 0f), Pt(-46f, 2f)), fill = shoes)
+            shape(listOf(Pt(8f, -6f), Pt(12f, -24f), Pt(40f, -26f), Pt(50f, -10f), Pt(42f, -2f), Pt(12f, 0f)), fill = shoes)
+            // البنطال الأبيض: ساقان بينهما فراغ، الجسم مائل قليلاً
+            shape(listOf(Pt(-36f, -150f), Pt(-46f, -22f), Pt(-18f, -22f), Pt(-6f, -112f), Pt(4f, -112f), Pt(14f, -24f), Pt(42f, -24f), Pt(40f, -150f)), fill = pants, smooth = false, wobble = 0.3f)
+            line(listOf(Pt(2f, -118f), Pt(18f, -122f)), structural = false, wobble = 0f)
+            // القميص العنابي بكم قصير
+            shape(listOf(Pt(-26f, -266f), Pt(-50f, -254f), Pt(-62f, -214f), Pt(-48f, -206f), Pt(-40f, -146f), Pt(44f, -148f), Pt(44f, -206f), Pt(60f, -214f), Pt(50f, -254f), Pt(26f, -268f)), fill = shirt, wobble = 0.3f)
+            // الذراع الخلفية (تمر من اليمين إلى اليسار) ثم الأمامية فوقها: ذراعان متقاطعتان على الصدر
+            shape(listOf(Pt(58f, -210f), Pt(50f, -184f), Pt(-14f, -200f), Pt(-26f, -214f), Pt(-14f, -226f), Pt(4f, -222f)), fill = skin, wobble = 0.3f)
+            for (k in 0..2) line(listOf(Pt(-20f + k * 7f, -224f), Pt(-24f + k * 7f, -232f)), wobble = 0f)
+            shape(listOf(Pt(-60f, -210f), Pt(-52f, -184f), Pt(6f, -178f), Pt(34f, -194f), Pt(38f, -206f), Pt(24f, -212f), Pt(-6f, -204f)), fill = skin, wobble = 0.3f)
+            for (k in 0..2) line(listOf(Pt(26f + k * 5f, -208f), Pt(32f + k * 5f, -216f)), wobble = 0f)
+            // فتحة الرقبة
+            shape(listOf(Pt(-18f, -270f), Pt(-12f, -256f), Pt(0f, -252f), Pt(12f, -256f), Pt(18f, -270f)), fill = skin, wobble = 0f)
+            // الرأس: مربع كبير بزوايا مستديرة، مائل قليلاً
+            val head = roundBox(-74f, -428f, 78f, -262f, 30f).map { rot(it, Pt(0f, -345f), -0.06f) }
+            shape(head, fill = skin, smooth = false, wobble = 0.4f)
+            // الشعر: حلقات مجعدة فوق الرأس وعلى جانبيه (خطوط فقط كما في الأصل، البشرة تظهر من بينها)
+            hairCurls(this, -0.06f)
+            // الحاجبان والعينان المغمضتان المبتسمتان
+            val sad = mood == Mood.SAD; val angry = mood == Mood.ANGRY
+            for ((cx, cy) in listOf(-34f to -352f, 30f to -360f)) {
+                val tilt = if (angry) (if (cx < 0) 6f else -6f) else 0f
+                line(Pen.quad(Pt(cx - 18f, cy - 22f + tilt), Pt(cx, cy - 40f - tilt), Pt(cx + 18f, cy - 26f - tilt), 8), wobble = 0.2f)
+                when (mood) {
+                    Mood.SURPRISED -> ellipse(cx, cy, 7f, 9f, fill = INK, wobble = 0f, n = 12)
+                    Mood.SAD -> line(Pen.quad(Pt(cx - 12f, cy - 4f), Pt(cx, cy + 6f), Pt(cx + 12f, cy - 4f), 8), wobble = 0.2f)
+                    else -> line(Pen.quad(Pt(cx - 13f, cy + 4f), Pt(cx, cy - 10f), Pt(cx + 13f, cy + 4f), 8), wobble = 0.2f)
+                }
+            }
+            // الأنف الدائري بلفة صغيرة
+            line(listOf(Pt(-44f, -330f), Pt(-56f, -320f), Pt(-54f, -304f), Pt(-38f, -300f), Pt(-24f, -308f), Pt(-28f, -320f), Pt(-38f, -322f), Pt(-40f, -312f)), wobble = 0.2f)
+            // الفم: ابتسامة واسعة وردية إلى يسار الوجه
+            if (sad) line(Pen.quad(Pt(-50f, -280f), Pt(-26f, -294f), Pt(-2f, -282f), 10), wobble = 0.2f)
+            else if (mood == Mood.SURPRISED) ellipse(-28f, -284f, 12f, 14f, fill = ADOMI_MOUTH, wobble = 0.2f, n = 16)
+            else {
+                shape(listOf(Pt(-58f, -292f), Pt(-30f, -294f), Pt(4f, -300f), Pt(-6f, -282f), Pt(-30f, -272f), Pt(-50f, -278f)), fill = ADOMI_MOUTH, wobble = 0.2f)
+                line(Pen.quad(Pt(-64f, -298f), Pt(-62f, -290f), Pt(-56f, -290f), 5), wobble = 0f, structural = false)
+                line(Pen.quad(Pt(6f, -306f), Pt(8f, -298f), Pt(2f, -296f), 5), wobble = 0f, structural = false)
+            }
+        }
+    }
+
+    /** ألوان أدومي المعتمدة (من صورته المرجعية). */
+    const val ADOMI_SKIN = 0xB8957A
+    const val ADOMI_SHIRT = 0x7A3848
+    const val ADOMI_PANTS = 0xEDEDED
+    const val ADOMI_SHOES = 0x5A3A22
+    const val ADOMI_MOUTH = 0xE49AA0
+    const val ADOMI_HAIR = 0x111111
+
+    private fun roundBox(x0: Float, y0: Float, x1: Float, y1: Float, r: Float): List<Pt> {
+        val out = ArrayList<Pt>()
+        fun arc(cx: Float, cy: Float, a0: Float, a1: Float) { for (i in 0..5) { val a = a0 + (a1 - a0) * i / 5; out.add(Pt(cx + r * cos(a), cy + r * sin(a))) } }
+        val pi = PI.toFloat()
+        arc(x0 + r, y0 + r, pi, 1.5f * pi)
+        arc(x1 - r, y0 + r, 1.5f * pi, 2f * pi)
+        arc(x1 - r * 0.8f, y1 - r, 0f, 0.5f * pi)
+        arc(x0 + r * 1.2f, y1 - r, 0.5f * pi, pi)
+        return out
+    }
+
+    private fun rot(p: Pt, c: Pt, a: Float): Pt { val dx = p.x - c.x; val dy = p.y - c.y; return Pt(c.x + dx * cos(a) - dy * sin(a), c.y + dx * sin(a) + dy * cos(a)) }
+
+    /** خصلات أدومي: حلقات كبيرة متداخلة على حافة الرأس العليا ونازلة على الجانبين، بلا تعبئة. */
+    private fun hairCurls(p: Pen, tilt: Float) {
+        val pi = PI.toFloat()
+        // مسار الشعر: من أسفل الجانب الأيسر صعوداً، عبر القمة، نزولاً على اليمين
+        val path = listOf(Pt(-86f, -322f), Pt(-92f, -370f), Pt(-84f, -414f), Pt(-56f, -446f), Pt(-14f, -458f), Pt(30f, -458f), Pt(70f, -444f), Pt(94f, -410f), Pt(98f, -366f), Pt(92f, -326f))
+        val along = Pen.resample(path, false, 17f)
+        for ((i, c) in along.withIndex()) {
+            for (row in 0..1) {
+                if (row == 1 && (i % 2 == 0 || c.y > -350f)) continue
+                val inward = if (row == 1) 20f else 0f
+                val cx = c.x * (1f - inward / 120f) + (p.rnd.nextFloat() - 0.5f) * 6f
+                val cy = c.y + inward + (p.rnd.nextFloat() - 0.5f) * 6f
+                val r = 11f + p.rnd.nextFloat() * 7f
+                val turns = 1.15f + p.rnd.nextFloat() * 0.5f
+                val start = p.rnd.nextFloat() * 2f * pi
+                val steps = 16
+                val pts = List(steps + 1) { k ->
+                    val t = start + 2f * pi * turns * k / steps
+                    rot(Pt(cx + r * cos(t) + 4f * (t - start) / pi, cy + r * 0.8f * sin(t)), Pt(0f, -345f), tilt)
+                }
+                p.line(pts, colour = ADOMI_HAIR, wobble = 0.3f, structural = false)
+            }
+        }
+        // خصلتان شاردتان كما في الصورة
+        p.line(Pen.quad(Pt(-10f, -470f), Pt(40f, -500f), Pt(90f, -486f), 10).map { rot(it, Pt(0f, -345f), tilt) }, colour = ADOMI_HAIR, wobble = 0.3f, structural = false)
+        p.line(Pen.quad(Pt(100f, -330f), Pt(118f, -320f), Pt(112f, -300f), 8).map { rot(it, Pt(0f, -345f), tilt) }, colour = ADOMI_HAIR, wobble = 0.3f, structural = false)
+    }
+
+    /** روبوت صغير ودود بلون ڤيلرو البرتقالي (كان شكل أدومي القديم، وبقي شخصية في المكتبة). */
+    fun robot(p: Pen, x: Float, y: Float, s: Float, mood: Mood = Mood.HAPPY) = p.at(x, y, s) {
+        named("روبوت") {
             val orange = 0xF28B45; val cream = 0xF0E8DC
             line(listOf(Pt(0f, -196f), Pt(0f, -222f)), wobble = 0f)
             ellipse(0f, -226f, 9f, 9f, fill = 0xFFE27A, wobble = 0f, n = 12)
@@ -375,7 +478,8 @@ object Characters {
             "fish" -> fish(p, x, y, s, colour ?: listOf(0xF28B45, 0xF5C842, 0x5AA9E6, 0xE86A8E)[kotlin.math.abs((x / 37f).toInt()) % 4], mood, flip)
             "boy" -> person(p, x, y, s, false, colour ?: 0x4FA3D9, hair = hair ?: 0x4A3226, mood = mood, flip = flip)
             "girl" -> person(p, x, y, s, true, colour ?: 0xF28BA8, hair = hair ?: 0x4A3226, mood = mood, flip = flip)
-            "adomi" -> adomi(p, x, y, s, mood)
+            "adomi" -> adomi(p, x, y, s, mood, flip)
+            "robot" -> robot(p, x, y, s, mood)
             "duck" -> duck(p, x, y, s, colour ?: 0xF7D046, mood, flip)
             "fox" -> fox(p, x, y, s, colour ?: 0xE8782E, mood, flip)
             "lion" -> lion(p, x, y, s, colour ?: 0xF2B84B, mood, flip)

@@ -74,6 +74,9 @@ class ArtLibraryTest {
         "kids_ball_park" to "ولد وبنت يلعبون طوبة بالحديقة",
         "airplane_city" to "طيارة بيضاء فوق المدينة وقت الغروب",
         "generic_animal" to "ارسم حيوان لطيف بالغابة",
+        "adomi_self" to "أدومي ارسم نفسك",
+        "adomi_park_cat" to "أدومي زعلان بالحديقة مع قطة",
+        "robot_space" to "روبوت في الفضاء",
         "blonde_girl_boy" to "بنت شعرها اشقر وولد بشعر احمر بالحديقة",
     )
 
@@ -87,6 +90,16 @@ class ArtLibraryTest {
             render(c, name)
             println("$name: ${spec.backdrop} ${spec.time} ${spec.items.map { it.kind + "x" + it.count }} strokes=$strokes fills=${c.fills.size} skipped=${c.skippedFills}")
         }
+    }
+
+    @Test fun draw_yourself_draws_the_reference_adomi_on_a_plain_backdrop() {
+        val spec = Composer.parse("أدومي ارسم نفسك")
+        assertEquals(listOf("adomi"), spec.items.map { it.kind })
+        assertEquals(Backdrop.PLAIN, spec.backdrop)
+        val c = Composer.compose(spec)
+        val colours = c.fills.map { it.colour }.toSet()
+        for (k in listOf(Characters.ADOMI_SKIN, Characters.ADOMI_SHIRT, Characters.ADOMI_PANTS, Characters.ADOMI_SHOES)) assertTrue("colour ${Integer.toHexString(k)}", k in colours)
+        assertEquals(listOf("adomi"), Composer.parse("ارسم روحك يا ادومي").items.map { it.kind })
     }
 
     @Test fun arabic_requests_are_understood() {

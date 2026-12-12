@@ -82,7 +82,22 @@ object ProductionStore {
         runCatching { read("episodes.json")?.let { a -> for (i in 0 until a.length()) episodes.add(episode(a.getJSONObject(i))) } }
         runCatching { read("motions.json")?.let { a -> for (i in 0 until a.length()) motions.add(motion(a.getJSONObject(i))) } }
         if (motions.isEmpty()) motions.addAll(Defaults.motions)
+        // ورقة أدومي المرجعية ثابتة في المكتبة دائماً (يمكن تعديلها، ولا تُحذف تلقائياً)
+        if (characters.none { it.id == ADOMI.id }) { characters.add(0, ADOMI); runCatching { saveCharacters() } }
     }
+
+    /** ورقة شخصية أدومي كما في صورته المرجعية (docs/ADOMI_CHARACTER_AR.md). */
+    val ADOMI = Character(
+        id = "adomi", name = "أدومي", role = "مساعد الاستوديو وبطله",
+        look = "ولد كرتوني بأسلوب تلفزيوني مسطح، رأس كبير جداً مربع بزوايا مستديرة (نحو خُمسَي الطول)، جسم صغير، يقف مائلاً قليلاً",
+        face = "عينان مغمضتان مبتسمتان على شكل قوسين، حاجبان قوسيان رفيعان، أنف دائري بلفة صغيرة، ابتسامة واسعة بفم وردي إلى يسار الوجه (زاوية ثلاثة أرباع)",
+        hair = "أسود مجعد على شكل حلقات خربشة متداخلة فوق الرأس ونازلة على الجانبين، خطوط بلا تعبئة",
+        clothes = "قميص عنابي بكم قصير وفتحة رقبة دائرية، بنطال أبيض، حذاء بني",
+        colours = listOf("#B8957A بشرة", "#7A3848 قميص", "#EDEDED بنطال", "#5A3A22 حذاء", "#E49AA0 فم", "#111111 شعر وخطوط"),
+        proportions = "الرأس أعرض من الجذع بنحو مرة ونصف، الذراعان متقاطعتان على الصدر في الوضع الأساسي، الساقان نحيفتان",
+        expressions = "فرح (الأساسي)، حزين، متفاجئ، غاضب، هادئ — مع ثبات شكل الرأس والشعر والألوان",
+        notes = "الخطوط سوداء بسماكة واحدة، الألوان مسطحة بلا تدرج، الخلفية الافتراضية في صورته حمراء. أمر «ارسم نفسك» يرسمه من مكتبة الرسم بلا مزود.",
+    )
 
     private fun read(name: String): JSONArray? {
         val f = File(dir ?: return null, name)

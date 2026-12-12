@@ -152,7 +152,7 @@ class Pen(val width: Float, val height: Float, seed: Int) {
     }
 
     companion object {
-        const val INK = 0x2E2620
+        const val INK = 0x161616   // خط الشخصيات أسود افتراضياً (المتطلبات §5)
 
         fun bez(a: Pt, b: Pt, c: Pt, d: Pt, n: Int = 16): List<Pt> = List(n + 1) { i ->
             val t = i.toFloat() / n; val u = 1 - t
