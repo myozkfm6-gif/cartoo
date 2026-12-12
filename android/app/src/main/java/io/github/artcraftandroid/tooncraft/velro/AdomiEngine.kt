@@ -136,7 +136,9 @@ object AdomiEngine {
         // بلا مزود: أدومي يجيب من معرفته الفنية، أو يرسم من مكتبته، بدل رسالة خطأ
         if (!AdomiPrefs.hasProvider()) {
             val Art = io.github.artcraftandroid.tooncraft.velro.draw.art.Composer
-            val topic = io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)
+            val kb = io.github.artcraftandroid.tooncraft.velro.draw.art.KnowledgeBase.answer(text)
+            val topic = kb?.let { io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.Topic(it.id, it.title, it.tags, it.body + "\n\n📚 المصدر: " + it.citation()) }
+                ?: io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)
             // سؤال عن الرسم ← معرفة؛ وصف مشهد بلا سؤال ← رسم
             val asks = Regex("(^|\\s)(كيف|شلون|شنو|ليش|لماذا|علمني|اشرح|نصيحه|نصائح|طريقه|how|what|why|tips|explain)(\\s|$)|[؟?]").containsMatchIn(Art.norm(text) + (if (text.contains('؟') || text.contains('?')) " ?" else ""))
             if ((topic == null || !asks) && images.isEmpty() && Art.understands(text)) { startDrawing(ctx, cid, text, images); return }
@@ -168,7 +170,7 @@ object AdomiEngine {
                 val encoded = images.map { ImageUtil.toDataUri(app, it) }
                 val past = history(cid).dropLast(1) // آخر رسالة للمستخدم تُضاف بصورها أدناه
                 val studioState = studio?.let { runCatching { AdomiTools.describe(it.vm) }.getOrDefault("") } ?: ""
-                val art = io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)?.let { "\n\nمعرفة فنية ذات صلة (${it.title}):\n${it.body}" } ?: ""
+                val art = io.github.artcraftandroid.tooncraft.velro.draw.art.KnowledgeBase.contextFor(text).ifBlank { io.github.artcraftandroid.tooncraft.velro.draw.art.ArtKnowledge.answer(text)?.let { "\n\nمعرفة فنية ذات صلة (${it.title}):\n${it.body}" } ?: "" }
                 val msgs = listOf(AiMessage("system", systemPrompt() + art + io.github.artcraftandroid.tooncraft.velro.tools.ToolCommands.prompt() + studioState)) + past + AiMessage("user", text, encoded)
                 val acc = StringBuilder()
                 var pending = false
