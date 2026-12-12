@@ -180,7 +180,12 @@ private fun ChatPanel(go: (String) -> Unit) {
             }
         }
 
-        AdomiEngine.drawCard?.takeIf { it.cid == AdomiEngine.activeId }?.let { card ->
+        // البطاقة تظهر فوق مكان الكتابة: نخفي لوحة المفاتيح حتى لا تغطي زر «ابدأ الرسم»
+        val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        val shownCard = AdomiEngine.drawCard?.takeIf { it.cid == AdomiEngine.activeId }
+        LaunchedEffect(shownCard) { if (shownCard != null) { keyboard?.hide(); focus.clearFocus() } }
+        shownCard?.let { card ->
             DrawCardView(card, busy, studioOpen = AdomiEngine.studio?.vm?.let { !it.showingProjects } == true,
                 onStart = { AdomiEngine.startCard(ctx, it) }, onCancel = { AdomiEngine.dismissCard() })
         }
