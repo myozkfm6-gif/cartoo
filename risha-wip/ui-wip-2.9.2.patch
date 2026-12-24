@@ -1,0 +1,710 @@
+diff --git a/app/src/main/java/com/risha/studio/engine/Project.kt b/app/src/main/java/com/risha/studio/engine/Project.kt
+index 1a696cb..909440c 100644
+--- a/app/src/main/java/com/risha/studio/engine/Project.kt
++++ b/app/src/main/java/com/risha/studio/engine/Project.kt
+@@ -33,7 +33,7 @@ data class Summary(
+     val meta: Map<String, String> = emptyMap(),
+ ) {
+     /** إطارات فيها مفاتيح (لأي عظمة/طبقة) — لعرضها على الخط الزمني. */
+-    val keyFrames: Set<Int> get() = tracks.flatMap { t -> t.keys.map { it.toInt() } }.toSet()
++    val keyFrames: Set<Int> by lazy { HashSet<Int>().also { o -> tracks.forEach { t -> t.keys.forEach { o.add(it.toInt()) } } } }
+     fun keyFramesOf(boneId: Long): Set<Int> = tracks.filter { it.targetType == "bone" && it.targetId == boneId }.flatMap { t -> t.keys.map { it.toInt() } }.toSet()
+ }
+ 
+@@ -47,6 +47,9 @@ class Project private constructor(private var handle: Long, var file: File?) {
+     var summary by mutableStateOf(Summary())
+         private set
+     private val bitmaps = HashMap<Long, Bitmap>()
++    /** خيط الرسم والحفظ يقرون المشروع ويا الشاشة: الإغلاق ينتظرهم يخلصون (وإلا ينهار). */
++    private val gate = java.util.concurrent.locks.ReentrantReadWriteLock()
++    private inline fun <T> using(block: () -> T): T { val l = gate.readLock(); l.lock(); try { check(handle != 0L) { "closed" }; return block() } finally { l.unlock() } }
+ 
+     init { refresh() }
+ 
+@@ -80,7 +83,8 @@ class Project private constructor(private var handle: Long, var file: File?) {
+     val nativeHandle: Long get() = handle
+ 
+     fun close() {
+-        if (handle != 0L) { Native.nFree(handle); handle = 0 }
++        val l = gate.writeLock(); l.lock()
++        try { if (handle != 0L) { Native.nFree(handle); handle = 0 } } finally { l.unlock() }
+         bitmaps.values.forEach { it.recycle() }
+         bitmaps.clear()
+     }
+@@ -90,8 +94,7 @@ class Project private constructor(private var handle: Long, var file: File?) {
+ 
+     /** نداء عام للنواة. يرمي [EngineError] عند الخطأ (المشروع لا يتغير). */
+     fun call(method: String, args: JSONObject? = null, touch: Boolean = true): Any? {
+-        check(handle != 0L) { "closed" }
+-        val r = Native.nCall(handle, method, args?.toString() ?: "")
++        val r = using { Native.nCall(handle, method, args?.toString() ?: "") }
+         if (r.startsWith("err:")) throw EngineError(r.substring(4))
+         if (touch && method !in NOT_RECORDED) recorder?.invoke(method, args?.let { JSONObject(it.toString()) })
+         val body = r.removePrefix("ok:")
+@@ -108,8 +111,7 @@ class Project private constructor(private var handle: Long, var file: File?) {
+ 
+     /** يضيف شخصية من بايتات مشروع ‎.risha‎ ثاني (أمر واحد قابل للتراجع). */
+     fun addCharacter(bytes: ByteArray): JSONObject {
+-        check(handle != 0L) { "closed" }
+-        val r = Native.nAddCharacter(handle, bytes)
++        val r = using { Native.nAddCharacter(handle, bytes) }
+         if (!r.startsWith("ok:")) throw EngineError(r.removePrefix("err:"))
+         refresh()
+         return JSONObject(r.removePrefix("ok:"))
+@@ -124,15 +126,20 @@ class Project private constructor(private var handle: Long, var file: File?) {
+ 
+     fun query(method: String, args: JSONObject): Any? = call(method, args, touch = false)
+ 
+-    fun refresh() {
+-        val s = Native.nCall(handle, "summary", "")
++    /** بصمات القوائم الي عدنا: النواة ترسل بس القائمة الي تغيرت (المشروع الثقيل بيه مئات العظام). */
++    private var have = JSONObject()
++
++    @Synchronized fun refresh() {
++        val s = using { Native.nCall(handle, "summary_ui", JSONObject().put("have", have).toString()) }
+         if (!s.startsWith("ok:")) return
+-        summary = parseSummary(JSONObject(s.substring(3)))
++        val o = JSONObject(s.substring(3))
++        summary = parseSummary(o, summary)
++        have = o.getJSONObject("have")
+         revision++
+     }
+ 
+-    fun drawList(frame: Float, onlyLayer: Long = 0): FloatArray = Native.nDrawList(handle, frame, onlyLayer)
+-    fun bones(frame: Float): FloatArray = Native.nBones(handle, frame)
++    fun drawList(frame: Float, onlyLayer: Long = 0): FloatArray = using { Native.nDrawList(handle, frame, onlyLayer) }
++    fun bones(frame: Float): FloatArray = using { Native.nBones(handle, frame) }
+ 
+     fun addImageAsset(name: String, bmp: Bitmap): Long {
+         val out = ByteArrayOutputStream()
+@@ -152,16 +159,17 @@ class Project private constructor(private var handle: Long, var file: File?) {
+     }
+ 
+     @Synchronized fun bitmap(id: Long): Bitmap? = bitmaps[id] ?: run {
+-        val b = Native.nAsset(handle, id)
++        val b = using { Native.nAsset(handle, id) }
+         if (b.isEmpty()) null else BitmapFactory.decodeByteArray(b, 0, b.size)?.also { bitmaps[id] = it }
+     }
+ 
++    private val saveLock = Any()
+     /** حفظ ذري. */
+-    fun save(to: File? = file) {
++    fun save(to: File? = file) = synchronized(saveLock) {
+         val f = to ?: throw EngineError("لا يوجد مسار للحفظ")
+         f.parentFile?.mkdirs()
+         runCatching { Versions.snapshot(f) }
+-        val err = Native.nSave(handle, f.absolutePath)
++        val err = using { Native.nSave(handle, f.absolutePath) }
+         if (err.isNotEmpty()) throw EngineError(err)
+         file = f
+         refresh()
+@@ -171,9 +179,9 @@ class Project private constructor(private var handle: Long, var file: File?) {
+     /** تصدير بلغة محرك ثاني (moho | adobe | blender) لملف. يرجع JSON بالملاحظات أو error. */
+     fun exportForeign(target: String, path: String): String = Native.nExport(handle, target, path)
+ 
+-    private fun parseSummary(o: JSONObject): Summary {
++    private fun parseSummary(o: JSONObject, old: Summary): Summary {
+         fun JSONObject.optLongOrNull(k: String): Long? = if (isNull(k) || !has(k)) null else getLong(k)
+-        val layers = o.getJSONArray("layers").let { a ->
++        val layers = o.optJSONArray("layers").let { a -> if (a == null) old.layers else
+             (0 until a.length()).map { i ->
+                 val l = a.getJSONObject(i)
+                 val cells = l.getJSONArray("cells").let { c -> (0 until c.length()).map { j -> c.getJSONArray(j).let { CellInfo(it.getInt(0), it.getInt(1)) } } }
+@@ -184,13 +192,13 @@ class Project private constructor(private var handle: Long, var file: File?) {
+                     l.optDouble("z3d", 0.0).toFloat())
+             }
+         }
+-        val bones = o.getJSONArray("bones").let { a ->
++        val bones = o.optJSONArray("bones").let { a -> if (a == null) old.bones else
+             (0 until a.length()).map { i ->
+                 val b = a.getJSONObject(i)
+                 BoneInfo(b.getLong("id"), b.getString("name"), b.optLongOrNull("parent"), b.getDouble("length").toFloat(), b.optLong("color").toInt())
+             }
+         }
+-        val tracks = o.getJSONArray("tracks").let { a ->
++        val tracks = o.optJSONArray("tracks").let { a -> if (a == null) old.tracks else
+             (0 until a.length()).map { i ->
+                 val t = a.getJSONObject(i)
+                 val tg = t.getJSONObject("target")
+@@ -198,7 +206,7 @@ class Project private constructor(private var handle: Long, var file: File?) {
+                 TrackInfo(tg.getString("type"), tg.optLong("id", 0L), t.getString("channel"), keys)
+             }
+         }
+-        val meta = o.optJSONObject("meta")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } } ?: emptyMap()
++        val meta = o.optJSONObject("meta")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } } ?: old.meta
+         return Summary(o.getString("name"), o.getInt("width"), o.getInt("height"), o.getInt("fps"), o.getInt("frames"),
+             o.getLong("background").toInt(), o.getBoolean("dirty"), o.getBoolean("can_undo"), o.getBoolean("can_redo"), layers, bones, tracks, meta)
+     }
+diff --git a/app/src/main/java/com/risha/studio/engine/Renderer.kt b/app/src/main/java/com/risha/studio/engine/Renderer.kt
+index 7fab3c8..990befd 100644
+--- a/app/src/main/java/com/risha/studio/engine/Renderer.kt
++++ b/app/src/main/java/com/risha/studio/engine/Renderer.kt
+@@ -519,4 +519,4 @@ class Renderer {
+ }
+ 
+ /** مربعات ملمس الفرش مشتركة بين كل الرسامين. */
+-internal object GrainTiles { val cache = HashMap<Int, android.graphics.BitmapShader>() }
++internal object GrainTiles { val cache = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.BitmapShader>() }
+diff --git a/app/src/main/java/com/risha/studio/workspace/CanvasView.kt b/app/src/main/java/com/risha/studio/workspace/CanvasView.kt
+index e8985cb..fbe48d3 100644
+--- a/app/src/main/java/com/risha/studio/workspace/CanvasView.kt
++++ b/app/src/main/java/com/risha/studio/workspace/CanvasView.kt
+@@ -154,18 +154,25 @@ fun DocCanvas(
+             c.drawRect(0f, 0f, s.width.toFloat(), s.height.toFloat(), bg)
+             c.save(); c.clipRect(0f, 0f, s.width.toFloat(), s.height.toFloat())
+             val fr = st.frame.toFloat()
+-            if (st.onion && !st.playing) {
+-                // قبل = أحمر، بعد = أزرق، والأبعد أخف
+-                st.onionFrames().forEach { (sf, a) ->
+-                    val f = kotlin.math.abs(sf) - 1
+-                    val shifted = sf < 0 && (st.traceDx != 0f || st.traceDy != 0f || st.traceRot != 0f)
+-                    if (shifted) { c.save(); c.translate(st.traceDx, st.traceDy); c.rotate(st.traceRot, s.width / 2f, s.height / 2f) }
+-                    renderer.draw(c, st.cachedDrawList(f), st.project::bitmap, if (sf < 0) 0xFFF43D4E.toInt() else 0xFF2EA8E6.toInt(), a)
+-                    if (shifted) c.restore()
++            // قبل = أحمر، بعد = أزرق، والأبعد أخف
++            val ghosts = if (st.onion && !st.playing) st.onionFrames().map { (sf, a) ->
++                SceneRenderer.Ghost(kotlin.math.abs(sf) - 1, if (sf < 0) 0xFFF43D4E.toInt() else 0xFF2EA8E6.toInt(), a, sf < 0 && (st.traceDx != 0f || st.traceDy != 0f || st.traceRot != 0f))
++            } else emptyList()
++            // المشهد الثقيل: ينرسم بخيط ثاني، وهنا نعرض آخر صورة جاهزة بس
++            val far = st.scene.heavy && size.width > 0f && run {
++                st.scene.request(SceneRenderer.Req(st.tick.toLong() * 7919 + st.liveTick, st.frame, st.view, size.width.toInt(), size.height.toInt(), ghosts,
++                    listOf(st.traceDx, st.traceDy, st.traceRot), st.playing))
++                st.scene.draw(c)
++            }
++            if (!far) {
++                ghosts.forEach { g ->
++                    if (g.shifted) { c.save(); c.translate(st.traceDx, st.traceDy); c.rotate(st.traceRot, s.width / 2f, s.height / 2f) }
++                    renderer.draw(c, st.cachedDrawList(g.frame), st.project::bitmap, g.tint, g.alpha)
++                    if (g.shifted) c.restore()
+                 }
++                runCatching { renderer.draw(c, st.cachedDrawList(st.frame), st.project::bitmap) }
++                    .onFailure { android.util.Log.w("Risha", "draw failed", it) }
+             }
+-            runCatching { renderer.draw(c, if (st.frame.toFloat() == fr) st.cachedDrawList(st.frame) else st.project.drawList(fr), st.project::bitmap) }
+-                .onFailure { android.util.Log.w("Risha", "draw failed", it) }
+             if (grayLayer >= 0) c.restoreToCount(grayLayer)
+             if (st.showGrid) {
+                 line.color = 0x405B124F; line.alpha = 70; line.strokeWidth = 1f / st.view.scale
+@@ -215,7 +222,7 @@ fun DocCanvas(
+                 }
+             }
+             // معاينة الضربة الجارية
+-            st.preview?.let { pv ->
++            (st.preview ?: st.ghost.takeIf { far })?.let { pv ->
+                 line.color = pv.color; line.alpha = (pv.alpha * 255).toInt(); line.strokeWidth = pv.width
+                 if (pv.points.size >= 2) {
+                     val path = android.graphics.Path()
+@@ -266,36 +273,7 @@ fun DocCanvas(
+             }
+             // العظام
+             if (st.mode != Mode.Draw && st.showBones) {
+-                val bones = st.project.bones(fr)
+-                val n = if (bones.isEmpty()) 0 else bones[0].toInt()
+-                val labels = st.smartLabels()
+-                for (k in 0 until n) {
+-                    val o = 1 + k * 8
+-                    val id = bones[o].toLong()
+-                    val x0 = bones[o + 1]; val y0 = bones[o + 2]; val x1 = bones[o + 3]; val y1 = bones[o + 4]
+-                    val col = (bones[o + 5].toInt() shl 16) or (bones[o + 6].toInt() and 0xFFFF)
+-                    val sel = id == st.selBone
+-                    val len = hypot(x1 - x0, y1 - y0).coerceAtLeast(1f)
+-                    val nx = -(y1 - y0) / len; val ny = (x1 - x0) / len
+-                    val w = (len * 0.12f).coerceIn(4f / st.view.scale, 18f / st.view.scale)
+-                    val p = android.graphics.Path().apply {
+-                        moveTo(x0, y0); lineTo(x0 + (x1 - x0) * 0.2f + nx * w, y0 + (y1 - y0) * 0.2f + ny * w)
+-                        lineTo(x1, y1); lineTo(x0 + (x1 - x0) * 0.2f - nx * w, y0 + (y1 - y0) * 0.2f - ny * w); close()
+-                    }
+-                    fillP.color = if (sel) 0xFFFFC93C.toInt() else col; fillP.alpha = if (sel) 230 else 170
+-                    c.drawPath(p, fillP)
+-                    line.color = if (sel) 0xFF5B124F.toInt() else 0xFFFFFFFF.toInt(); line.alpha = 255; line.strokeWidth = 1.6f / st.view.scale
+-                    c.drawPath(p, line)
+-                    fillP.color = 0xFFFFFFFF.toInt(); fillP.alpha = 255
+-                    c.drawCircle(x0, y0, 5f / st.view.scale, fillP)
+-                    line.color = col; c.drawCircle(x0, y0, 5f / st.view.scale, line)
+-                    // اسم عظمة التحكم جنبها مثل موهو
+-                    labels[id]?.let { name ->
+-                        labelP.textSize = 13f / st.view.scale
+-                        labelP.color = if (sel) 0xFFFFC93C.toInt() else 0xFF16B8C8.toInt()
+-                        c.drawText(com.risha.studio.ui.ArNames.ar(name), x1 + 4f / st.view.scale, y1 - 4f / st.view.scale, labelP)
+-                    }
+-                }
++                BoneOverlay.draw(c, st.cachedBones(st.frame), st.selBone, st.view.scale, st.smartLabels(), fillP, line, labelP)
+             }
+             c.restore()
+         }
+@@ -305,3 +283,75 @@ fun DocCanvas(
+ /** معاينة مؤقتة على اللوحة (ضربة جارية، شكل، لاسو). النقاط بإحداثيات المستند. */
+ data class PreviewStroke(val points: FloatArray, val color: Int, val width: Float, val alpha: Float = 1f,
+                          val closed: Boolean = false, val fill: Int = 0, val dashed: Boolean = false)
++
++/** رسم العظام: كل العظام بأربع أوامر رسم بدل خمس أوامر لكل عظمة (شخصية بـ600 عظمة = 3000 أمر بكل لمسة). */
++object BoneOverlay {
++    private val points = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
++    private val p = android.graphics.Path()
++
++    private fun corner(b: FloatArray, o: Int, scale: Float, out: FloatArray) {
++        val x0 = b[o + 1]; val y0 = b[o + 2]; val x1 = b[o + 3]; val y1 = b[o + 4]
++        val len = hypot(x1 - x0, y1 - y0).coerceAtLeast(1f)
++        val nx = -(y1 - y0) / len; val ny = (x1 - x0) / len
++        val w = (len * 0.12f).coerceIn(4f / scale, 18f / scale)
++        val mx = x0 + (x1 - x0) * 0.2f; val my = y0 + (y1 - y0) * 0.2f
++        out[0] = x0; out[1] = y0; out[2] = mx + nx * w; out[3] = my + ny * w; out[4] = x1; out[5] = y1; out[6] = mx - nx * w; out[7] = my - ny * w
++    }
++
++    fun draw(c: android.graphics.Canvas, bones: FloatArray, sel: Long?, scale: Float, labels: Map<Long, String>, fillP: Paint, line: Paint, labelP: Paint) {
++        val n = if (bones.isEmpty()) 0 else bones[0].toInt()
++        if (n == 0) return
++        val q = FloatArray(8)
++        val lines = FloatArray(n * 16)
++        val byColor = LinkedHashMap<Int, ArrayList<Int>>()
++        var picked = -1
++        for (k in 0 until n) {
++            val o = 1 + k * 8
++            if (bones[o].toLong() == sel) picked = o
++            byColor.getOrPut((bones[o + 5].toInt() shl 16) or (bones[o + 6].toInt() and 0xFFFF)) { ArrayList() }.add(o)
++            corner(bones, o, scale, q)
++            for (e in 0 until 4) { val a = e * 2; val b = (e + 1) % 4 * 2; val i = k * 16 + e * 4; lines[i] = q[a]; lines[i + 1] = q[a + 1]; lines[i + 2] = q[b]; lines[i + 3] = q[b + 1] }
++        }
++        // التعبئة: مثلثات بأمر واحد (أندرويد 10 وفوق على كرت الشاشة)، والأقدم مسار لكل لون
++        if (android.os.Build.VERSION.SDK_INT >= 29 && n > 40) {
++            val v = FloatArray(n * 12); val cols = IntArray(n * 6)
++            for (k in 0 until n) {
++                val o = 1 + k * 8; corner(bones, o, scale, q)
++                val i = k * 12
++                for (j in 0 until 6) v[i + j] = q[j]
++                v[i + 6] = q[0]; v[i + 7] = q[1]; v[i + 8] = q[4]; v[i + 9] = q[5]; v[i + 10] = q[6]; v[i + 11] = q[7]
++                val col = (((bones[o + 5].toInt() shl 16) or (bones[o + 6].toInt() and 0xFFFF)) and 0xFFFFFF) or (170 shl 24)
++                for (j in 0 until 6) cols[k * 6 + j] = col
++            }
++            fillP.color = -1; fillP.alpha = 255
++            c.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, v.size, v, 0, null, 0, cols, 0, null, 0, 0, fillP)
++        } else byColor.forEach { (col, os) ->
++            p.rewind(); p.fillType = android.graphics.Path.FillType.WINDING
++            os.forEach { o -> corner(bones, o, scale, q); p.moveTo(q[0], q[1]); p.lineTo(q[2], q[3]); p.lineTo(q[4], q[5]); p.lineTo(q[6], q[7]); p.close() }
++            fillP.color = col; fillP.alpha = 170; c.drawPath(p, fillP)
++        }
++        line.color = 0xFFFFFFFF.toInt(); line.alpha = 255; line.strokeWidth = 1.6f / scale
++        c.drawLines(lines, line)
++        // المفاصل: حلقة بلون العظمة وجواها أبيض
++        byColor.forEach { (col, os) ->
++            val xy = FloatArray(os.size * 2); os.forEachIndexed { i, o -> xy[i * 2] = bones[o + 1]; xy[i * 2 + 1] = bones[o + 2] }
++            points.color = col; points.strokeWidth = 11.6f / scale; c.drawPoints(xy, points)
++            points.color = 0xFFFFFFFF.toInt(); points.strokeWidth = 8.4f / scale; c.drawPoints(xy, points)
++        }
++        if (picked >= 0) {
++            corner(bones, picked, scale, q)
++            p.rewind(); p.moveTo(q[0], q[1]); p.lineTo(q[2], q[3]); p.lineTo(q[4], q[5]); p.lineTo(q[6], q[7]); p.close()
++            fillP.color = 0xFFFFC93C.toInt(); fillP.alpha = 230; c.drawPath(p, fillP)
++            line.color = 0xFF5B124F.toInt(); line.alpha = 255; c.drawPath(p, line)
++            fillP.color = 0xFFFFFFFF.toInt(); fillP.alpha = 255; c.drawCircle(q[0], q[1], 5f / scale, fillP); c.drawCircle(q[0], q[1], 5f / scale, line)
++        }
++        // اسم عظمة التحكم جنبها مثل موهو
++        if (labels.isNotEmpty()) for (k in 0 until n) {
++            val o = 1 + k * 8
++            val name = labels[bones[o].toLong()] ?: continue
++            labelP.textSize = 13f / scale
++            labelP.color = if (o == picked) 0xFFFFC93C.toInt() else 0xFF16B8C8.toInt()
++            c.drawText(com.risha.studio.ui.ArNames.ar(name), bones[o + 3] + 4f / scale, bones[o + 4] - 4f / scale, labelP)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/risha/studio/workspace/FxPanel.kt b/app/src/main/java/com/risha/studio/workspace/FxPanel.kt
+index abba869..cc2702b 100644
+--- a/app/src/main/java/com/risha/studio/workspace/FxPanel.kt
++++ b/app/src/main/java/com/risha/studio/workspace/FxPanel.kt
+@@ -67,7 +67,7 @@ private fun st0(f: Int) = f.toFloat()
+ @Composable
+ fun FxPanel(st: WorkState, onClose: () -> Unit) {
+     val (list, cam) = remember(st.tick) { runCatching { st.fxState() }.getOrDefault(JSONArray() to null) }
+-    val tree = remember(st.tick) { runCatching { st.skeletonTree() }.getOrNull() }
++    val tree = rememberTree(st)
+     val bones = tree?.bones.orEmpty()
+     val boneName = { id: Long -> bones.firstOrNull { it.id == id }?.name ?: "#$id" }
+     val sel = st.selBone
+diff --git a/app/src/main/java/com/risha/studio/workspace/RigStudio.kt b/app/src/main/java/com/risha/studio/workspace/RigStudio.kt
+index bc038ea..e3da6fb 100644
+--- a/app/src/main/java/com/risha/studio/workspace/RigStudio.kt
++++ b/app/src/main/java/com/risha/studio/workspace/RigStudio.kt
+@@ -76,6 +76,16 @@ fun WorkState.skeletonTree(): SkeletonTree {
+     return SkeletonTree(o.strOrNull("character"), bones, layers)
+ }
+ 
++/** شجرة العظام للوحات: الشخصية الثقيلة تنقرا بخيط ثاني واللوحة القديمة تبقى ظاهرة لحد ما تجهز. */
++@Composable
++fun rememberTree(st: WorkState): SkeletonTree? {
++    if (st.project.summary.bones.size <= 150) return remember(st.tick) { runCatching { st.skeletonTree() }.getOrNull() }
++    val s = produceState<SkeletonTree?>(null, st.tick) {
++        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { st.skeletonTree() }.getOrNull() }?.let { value = it }
++    }
++    return s.value
++}
++
+ fun WorkState.controllerList(): List<Ctl> {
+     val a = project.query("controllers", obj("frame" to frame.toDouble())) as JSONArray
+     return (0 until a.length()).map { i ->
+@@ -159,7 +169,7 @@ fun RigPanelBox(title: String, onClose: () -> Unit, content: @Composable ColumnS
+ 
+ @Composable
+ fun SkeletonPanel(st: WorkState, onClose: () -> Unit) {
+-    val tree = remember(st.tick) { runCatching { st.skeletonTree() }.getOrNull() }
++    val tree = rememberTree(st)
+     var confirmReplace by remember { mutableStateOf(false) }
+     var rename by remember { mutableStateOf<TreeBone?>(null) }
+     RigPanelBox("شجرة الهيكل", onClose) {
+@@ -170,7 +180,8 @@ fun SkeletonPanel(st: WorkState, onClose: () -> Unit) {
+             AssistChip({ st.rigOp("auto_name_bones") { "سُمّيت ${(it as JSONObject).getInt("renamed")} عظمة" } }, { Text("تسمية تلقائية") })
+             AssistChip({ st.jointTest() }, { Text("فحص المفاصل") })
+         }
+-        if (tree == null || tree.bones.isEmpty()) {
++        if (tree == null && st.project.summary.bones.isNotEmpty()) Text("جارٍ قراءة ${st.project.summary.bones.size} عظمة…", fontSize = 12.sp, color = Brand.Muted, modifier = Modifier.padding(vertical = 8.dp))
++        else if (tree == null || tree.bones.isEmpty()) {
+             Text("ماكو عظام بعد. ارسم كل جزء بطبقة (رأس، جسم، ذراع يمين…) ثم اضغط «بناء تلقائي»، أو استعمل أداة إضافة عظمة.",
+                 fontSize = 12.sp, color = Brand.Muted, modifier = Modifier.padding(vertical = 8.dp))
+         } else {
+@@ -222,7 +233,7 @@ fun SkeletonPanel(st: WorkState, onClose: () -> Unit) {
+ @Composable
+ fun CharacterPanel(st: WorkState, onClose: () -> Unit) {
+     val an = remember(st.tick) { runCatching { st.analyzeCharacter() }.getOrNull() }
+-    val tree = remember(st.tick) { runCatching { st.skeletonTree() }.getOrNull() }
++    val tree = rememberTree(st)
+     var pick by remember { mutableStateOf<PartGuess?>(null) }
+     RigPanelBox("فهم الشخصية", onClose) {
+         if (an == null) { Text("تعذّر التحليل", color = Brand.RoosterRed); return@RigPanelBox }
+@@ -272,7 +283,7 @@ fun CharacterPanel(st: WorkState, onClose: () -> Unit) {
+ @Composable
+ fun ViewsPanel(st: WorkState, onClose: () -> Unit) {
+     val sets = remember(st.tick, st.frame) { runCatching { st.viewSets() }.getOrDefault(emptyList()) }
+-    val tree = remember(st.tick) { runCatching { st.skeletonTree() }.getOrNull() }
++    val tree = rememberTree(st)
+     val cur = tree?.layers?.firstOrNull { it.id == st.layerId }
+     RigPanelBox("الاتجاهات والدوران 360°", onClose) {
+         Text("ارسم كل اتجاه بطبقات خاصة بيه وحدد اتجاه كل طبقة. عصا «الجسم» تلف الشخصية وتبدّل الرسومات.", fontSize = 11.sp, color = Brand.Muted)
+@@ -307,7 +318,7 @@ fun ViewsPanel(st: WorkState, onClose: () -> Unit) {
+ @Composable
+ fun JoystickOverlay(st: WorkState, modifier: Modifier = Modifier) {
+     if (!st.showControllers) return
+-    val ctls = remember(st.tick, st.frame) { runCatching { st.controllerList() }.getOrDefault(emptyList()) }
++    val ctls = remember(st.tick, st.frame) { st.cachedControllers() }
+     val dens = LocalDensity.current
+     val free = ctls.filter { it.visible && it.kind != "bone" }
+     val bones = ctls.filter { it.visible && it.kind == "bone" }
+@@ -338,10 +349,11 @@ private fun BoxScope.BoneStickPanel(st: WorkState, bones: List<Ctl>) {
+     Row(Modifier.align(Alignment.TopStart).width(230.dp).fillMaxHeight().background(Color(0xB0101016)).padding(2.dp),
+         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+         cols.forEachIndexed { sec, list ->
+-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+-                Text(SECTION_NAMES[sec], color = Color(0xFF16B8C8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(vertical = 3.dp))
+-                if (list.isEmpty()) Text("—", color = Color(0x66FFFFFF), fontSize = 10.sp)
+-                list.forEach { c -> key(c.id) { StickDial(st, c, 60.dp) } }
++            // قائمة كسولة: مئات العصي، وترتسم بس الي ظاهرة
++            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
++                item { Text(SECTION_NAMES[sec], color = Color(0xFF16B8C8), fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(vertical = 3.dp)) }
++                if (list.isEmpty()) item { Text("—", color = Color(0x66FFFFFF), fontSize = 10.sp) }
++                items(list.size, key = { list[it].id }) { StickDial(st, list[it], 60.dp) }
+             }
+         }
+     }
+@@ -453,7 +465,7 @@ private fun toKnob(p: Offset, r: Float, dial: Boolean): Offset {
+ /** شريط العصي: إظهار/تعديل المواقع/الحجم/القفل/تسجيل حالة/حذف. */
+ @Composable
+ fun ControllerBar(st: WorkState) {
+-    val ctls = remember(st.tick, st.frame) { runCatching { st.controllerList() }.getOrDefault(emptyList()) }
++    val ctls = remember(st.tick, st.frame) { st.cachedControllers() }
+     val sel = ctls.firstOrNull { it.id == st.selController }
+     var del by remember { mutableStateOf(false) }
+     var moho by remember { mutableStateOf(false) }
+diff --git a/app/src/main/java/com/risha/studio/workspace/SceneRenderer.kt b/app/src/main/java/com/risha/studio/workspace/SceneRenderer.kt
+new file mode 100644
+index 0000000..151d72b
+--- /dev/null
++++ b/app/src/main/java/com/risha/studio/workspace/SceneRenderer.kt
+@@ -0,0 +1,157 @@
++package com.risha.studio.workspace
++
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.os.Handler
++import android.os.Looper
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import com.risha.studio.engine.Renderer
++import kotlin.math.abs
++
++/** مصفوفة العرض (إزاحة، لف، تكبير، قلب) بنفس ترتيب رسم اللوحة. */
++fun View.matrix(): Matrix = Matrix().apply {
++    preTranslate(ox, oy); preRotate(Math.toDegrees(rot.toDouble()).toFloat()); preScale(scale, scale)
++    if (flipped) { preTranslate(flipW, 0f); preScale(-1f, 1f) }
++    if (flippedV) { preTranslate(0f, flipH); preScale(1f, -1f) }
++}
++
++/**
++ * يرسم المشهد الثقيل (مئات الطبقات والعظام) بخيط ثاني ويعرض آخر صورة جاهزة، فالشاشة والأزرار تبقى تستجيب مهما ثقل المشهد.
++ * إذا الجهاز بطيء ترتسم أول بنص الدقة، وبعدها كاملة من توقف الحركة. المشاهد الخفيفة ترتسم مباشرة مثل قبل.
++ */
++class SceneRenderer(private val st: WorkState) {
++    /** قشر البصل: الإطار، اللون، الشفافية، وإزاحة التتبع. */
++    data class Ghost(val frame: Int, val tint: Int, val alpha: Float, val shifted: Boolean)
++    data class Req(val rev: Long, val frame: Int, val view: View, val w: Int, val h: Int, val onion: List<Ghost>, val trace: List<Float>, val playing: Boolean)
++    class Shot(val bmp: Bitmap, val req: Req, val q: Float) {
++        /** من بكسلات الصورة إلى إحداثيات المشهد. */
++        val toDoc = Matrix().also { req.view.matrix().invert(it) }.apply { preScale(1f / q, 1f / q) }
++    }
++
++    var shot by mutableStateOf<Shot?>(null)
++        private set
++    private var size = 0
++    /** قائمة رسم أكبر من هذا (بالأرقام) تعتبر ثقيلة على الخيط الرئيسي. */
++    val heavy get() = size > HEAVY
++    fun weigh(n: Int) { size = n }
++
++    private val ui = Handler(Looper.getMainLooper())
++    private val lock = Object()
++    private var next: Req? = null
++    private var asked: Req? = null
++    private var worker: Thread? = null
++    @Volatile private var closed = false
++    private val renderer = Renderer()
++    private val pool = ArrayDeque<Bitmap>()
++    private var fullMs = 0f
++    // إطارات التشغيل الجاهزة: أول دورة ترسمهم والدورة الثانية تعرضهم بالسرعة الحقيقية
++    private val film = HashMap<Int, Shot>()
++    private var filmKey: Req? = null
++    private val filmMax get() = Runtime.getRuntime().maxMemory() / 5
++
++    /** ينادى من رسم اللوحة: آخر طلب هو الي يتنفذ (القديم ينشال). */
++    fun request(r: Req) {
++        if (r == asked || closed) return
++        asked = r
++        if (r.playing) synchronized(film) { film[r.frame]?.takeIf { filmKey == r.copy(frame = 0) } }?.let { s -> ui.post { shot = s }; synchronized(lock) { next = r; lock.notifyAll() }; return }
++        synchronized(lock) {
++            next = r; lock.notifyAll()
++            if (worker == null) worker = Thread({ loop() }, "risha-scene").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
++        }
++    }
++
++    fun close() { closed = true; synchronized(lock) { next = null; lock.notifyAll() } }
++
++    private fun loop() {
++        var ahead: Req? = null
++        while (!closed) {
++            val r = synchronized(lock) {
++                if (next == null && ahead == null) lock.wait(30_000)
++                next.also { next = null }
++            }
++            if (closed) break
++            runCatching {
++                if (r == null) { val a = ahead ?: return@runCatching; ahead = filmStep(a); return@runCatching }
++                ahead = null
++                if (r.playing) { playFrame(r); ahead = r; return@runCatching }
++                synchronized(film) { film.clear(); filmKey = null }
++                val q = quick(r)
++                if (q < 1f) { show(render(r, q, take(r, q)) ?: return@runCatching); if (synchronized(lock) { next != null }) return@runCatching }
++                val t = System.nanoTime()
++                show(render(r, 1f, take(r, 1f)) ?: return@runCatching)
++                fullMs = (System.nanoTime() - t) / 1e6f
++            }.onFailure { android.util.Log.w("Risha", "scene render", it); ahead = null }
++        }
++    }
++
++    private fun quick(r: Req) = if (fullMs > 28f && r.w * r.h > 250_000) 0.5f else 1f
++
++    private fun playFrame(r: Req) {
++        val key = r.copy(frame = 0)
++        synchronized(film) { if (filmKey != key) { film.clear(); filmKey = key } }
++        val s = synchronized(film) { film[r.frame] } ?: render(r, filmQ(r), null)?.also { keep(it) } ?: return
++        show(s)
++    }
++    /** دقة الفيلم: تكفي كل الإطارات بالذاكرة، وما تنزل عن ربع. */
++    private fun filmQ(r: Req): Float {
++        val n = st.project.summary.frames.coerceIn(1, 400)
++        val fit = kotlin.math.sqrt(filmMax.toFloat() / (r.w.toFloat() * r.h * 4f * n))
++        return minOf(fit, if (fullMs > 28f) 0.6f else 1f).coerceIn(0.25f, 1f)
++    }
++    private fun keep(s: Shot) = synchronized(film) { if ((film.size + 1L) * s.bmp.allocationByteCount <= filmMax) film[s.req.frame] = s }
++
++    /** يجهز الإطار الجاي وقت الفراغ أثناء التشغيل. يرجع null إذا كلهم جاهزين. */
++    private fun filmStep(r: Req): Req? {
++        val n = st.project.summary.frames
++        val f = (1..n).map { (r.frame + it) % n }.firstOrNull { k -> synchronized(film) { k !in film } } ?: return null
++        val s = render(r.copy(frame = f), filmQ(r), null) ?: return null
++        val before = synchronized(film) { film.size }; keep(s)
++        return if (synchronized(film) { film.size } > before) r else null
++    }
++
++    private fun show(s: Shot) { ui.post { if (!closed) { shot = s; st.ghost = null } } }
++
++    /** صورة من المخزن: ثلاث صور تتناوب حتى ما نكتب على الصورة الي تنعرض. */
++    private fun take(r: Req, q: Float): Bitmap {
++        val w = (r.w * q).toInt().coerceAtLeast(1); val h = (r.h * q).toInt().coerceAtLeast(1)
++        if (pool.size >= 4) { val b = pool.removeFirst(); if (b.width == w && b.height == h) { b.eraseColor(0); pool.addLast(b); return b } }
++        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { pool.addLast(it) }
++    }
++
++    private fun render(r: Req, q: Float, into: Bitmap?): Shot? {
++        if (!st.project.isOpen) return null
++        val b = into ?: Bitmap.createBitmap((r.w * q).toInt().coerceAtLeast(1), (r.h * q).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
++        val s = st.project.summary
++        val c = Canvas(b)
++        c.scale(q, q); c.concat(r.view.matrix())
++        c.clipRect(0f, 0f, s.width.toFloat(), s.height.toFloat())
++        r.onion.forEach { g ->
++            c.save()
++            if (g.shifted) { c.translate(r.trace[0], r.trace[1]); c.rotate(r.trace[2], s.width / 2f, s.height / 2f) }
++            renderer.draw(c, st.project.drawList(g.frame.toFloat()), st.project::bitmap, g.tint, g.alpha)
++            c.restore()
++        }
++        val list = st.project.drawList(r.frame.toFloat())
++        size = list.size
++        renderer.draw(c, list, st.project::bitmap)
++        return Shot(b, r, q)
++    }
++
++    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
++    /** يرسم آخر صورة جاهزة بمكانها الصحيح حتى لو العرض تحرك بعدها. اللوحة محوّلة لإحداثيات المشهد. */
++    fun draw(c: Canvas): Boolean {
++        val s = shot ?: return false
++        if (s.bmp.isRecycled) return false
++        c.save(); c.concat(s.toDoc)
++        // بنفس المقاس والمكان: بكسل ببكسل بدون تنعيم
++        paint.isFilterBitmap = s.q != 1f || abs(s.req.view.scale - st.view.scale) > 1e-4f || s.req.view.rot != st.view.rot
++        c.drawBitmap(s.bmp, 0f, 0f, paint); c.restore()
++        return true
++    }
++
++    companion object { const val HEAVY = 14_000 }
++}
+diff --git a/app/src/main/java/com/risha/studio/workspace/Tools.kt b/app/src/main/java/com/risha/studio/workspace/Tools.kt
+index 8094557..4ee9927 100644
+--- a/app/src/main/java/com/risha/studio/workspace/Tools.kt
++++ b/app/src/main/java/com/risha/studio/workspace/Tools.kt
+@@ -30,6 +30,11 @@ class ToolController(private val st: WorkState) : CanvasInput {
+         return a.coerceIn(0f, s.width.toFloat()) to b.coerceIn(0f, s.height.toFloat())
+     }
+     private fun tol(px: Float) = px / st.view.scale
++    /** الإصبع برا الورقة (على الأشرطة الفارغة حواليها). */
++    private fun outside(x: Float, y: Float): Boolean {
++        val (a, b) = st.view.toDoc(x, y); val s = st.project.summary
++        return a < 0f || b < 0f || a > s.width || b > s.height
++    }
+ 
+     /** إذا الطبقة الحالية صورة أو مقفلة أو مخفية: ننتقل لأعلى طبقة رسم صالحة، وإذا ماكو نسوي وحدة جديدة فوق كلشي. */
+     private fun drawableLayer(): Boolean {
+@@ -82,7 +87,11 @@ class ToolController(private val st: WorkState) : CanvasInput {
+         }
+         when (st.mode) {
+             Mode.Draw -> when (st.tool) {
+-                Tool.Brush -> { if (!drawableLayer()) return false; action = Action.Stroke; pts += listOf(dx, dy, p); updateStrokePreview() }
++                Tool.Brush -> {
++                    if (!drawableLayer()) return false
++                    // اللمسة برا الورقة ما ترسم خط على الحافة؛ الخط يبدي من يدخل الإصبع للورقة
++                    action = Action.Stroke; if (!outside(x, y)) { pts += listOf(dx, dy, p); updateStrokePreview() }
++                }
+                 Tool.Eraser -> { if (!drawableLayer()) return false; action = Action.Erase; begin(); erase(dx, dy) }
+                 Tool.Fill -> { if (!drawableLayer()) return false; action = Action.Lasso; pts += listOf(dx, dy, 1f) }
+                 Tool.Line, Tool.Rect, Tool.Ellipse -> { if (!drawableLayer()) return false; action = Action.Shape }
+@@ -145,6 +154,11 @@ class ToolController(private val st: WorkState) : CanvasInput {
+         val (dx, dy) = doc(x, y)
+         when (action) {
+             Action.Stroke -> {
++                val out = outside(x, y)
++                if (pts.isEmpty()) { if (!out) { pts += listOf(dx, dy, p); updateStrokePreview() }; lx = dx; ly = dy; return }
++                if (out) { // طلع من الورقة: الخط يخلص عند الحافة، وإذا رجع يبدي خط جديد
++                    pts += listOf(dx, dy, p); updateStrokePreview(); upImpl(); action = Action.Stroke; return
++                }
+                 // مثبّت الخط: متوسط متحرك أسي حسب القوة
+                 val k = 1f - st.stabilizer * 0.85f
+                 val px = pts[pts.size - 3]; val py = pts[pts.size - 2]
+@@ -182,6 +196,7 @@ class ToolController(private val st: WorkState) : CanvasInput {
+         val a = action; action = Action.None
+         when (a) {
+             Action.Stroke -> {
++                if (pts.size < 3) { pts.clear(); st.preview = null; return }
+                 if (st.rulerCapture) {
+                     // هالخط يصير المسطرة المنحنية بدل ما ينرسم
+                     st.curveRuler = FloatArray(pts.size / 3 * 2).also { o -> for (i in 0 until pts.size / 3) { o[2 * i] = pts[3 * i]; o[2 * i + 1] = pts[3 * i + 1] } }
+@@ -248,6 +263,7 @@ class ToolController(private val st: WorkState) : CanvasInput {
+             Action.Pen -> { pts.clear(); st.penPreview(); return }
+             Action.None -> {}
+         }
++        if (a == Action.Stroke || a == Action.Lasso || a == Action.Shape) st.ghost = st.preview
+         pts.clear(); st.preview = null
+     }
+ 
+diff --git a/app/src/main/java/com/risha/studio/workspace/WorkState.kt b/app/src/main/java/com/risha/studio/workspace/WorkState.kt
+index 2b90de0..0d82b4e 100644
+--- a/app/src/main/java/com/risha/studio/workspace/WorkState.kt
++++ b/app/src/main/java/com/risha/studio/workspace/WorkState.kt
+@@ -78,6 +78,8 @@ class WorkState(val project: Project) {
+     var spacingOpen by mutableStateOf(false)
+     var macroOpen by mutableStateOf(false)
+     var speakOpen by mutableStateOf(false)
++    /** الكلام المكتوب يبقى حتى لو انسدت النافذة. */
++    var speakText by mutableStateOf("")
+     var ref3dOpen by mutableStateOf(false)
+     var searchOpen by mutableStateOf(false)
+     /** زر القائمة الدائرية فوق اللوحة. */
+@@ -153,7 +155,25 @@ class WorkState(val project: Project) {
+         val t = tick + liveTick * 7919
+         if (t != drawCacheTick) { drawCache.clear(); drawCacheTick = t }
+         if (drawCache.size > 24) drawCache.clear()
+-        return drawCache.getOrPut(frame) { project.drawList(frame.toFloat()) }
++        return drawCache.getOrPut(frame) { project.drawList(frame.toFloat()).also { scene.weigh(it.size) } }
++    }
++    /** رسم المشاهد الثقيلة بخيط ثاني (الشاشة ما تتجمد). */
++    val scene = SceneRenderer(this)
++    /** آخر خط انرسم، يبقى ظاهر لحد ما توصل الرسمة الجديدة من الخيط الثاني. */
++    var ghost: PreviewStroke? = null
++
++    private var boneCache = FloatArray(0); private var boneKey = -1L to -1
++    /** أماكن العظام بهالإطار (تنحسب مرة وحدة لكل تغيير، مو لكل رسمة شاشة). */
++    fun cachedBones(frame: Int): FloatArray {
++        val k = (tick.toLong() * 7919 + liveTick) to frame
++        if (k != boneKey) { boneCache = project.bones(frame.toFloat()); boneKey = k }
++        return boneCache
++    }
++    private var ctlCache: List<Ctl> = emptyList(); private var ctlKey = -1 to -1
++    fun cachedControllers(): List<Ctl> {
++        val k = tick to frame
++        if (k != ctlKey) { ctlCache = runCatching { controllerList() }.getOrDefault(emptyList()); ctlKey = k }
++        return ctlCache
+     }
+     fun touch() { localTick++ }
+     /** تحديث حي أثناء السحب (عظمة، عصا، شبكة): يعيد رسم اللوحة بس، مو كل الواجهة.
+diff --git a/app/src/main/java/com/risha/studio/workspace/Workspace.kt b/app/src/main/java/com/risha/studio/workspace/Workspace.kt
+index aa1e3a9..79b32a1 100644
+--- a/app/src/main/java/com/risha/studio/workspace/Workspace.kt
++++ b/app/src/main/java/com/risha/studio/workspace/Workspace.kt
+@@ -67,19 +67,27 @@ fun WorkspaceScreen(project: Project, store: ProjectStore, initialMode: Mode = M
+     // حفظ تلقائي عند مغادرة التطبيق
+     val owner = LocalLifecycleOwner.current
+     DisposableEffect(owner) {
+-        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE && com.risha.studio.info.Prefs.autosave(ctx) && project.isOpen && project.summary.dirty) runCatching { project.save(); store.writeThumb(project) } }
++        val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE && com.risha.studio.info.Prefs.autosave(ctx) && project.isOpen && project.summary.dirty)
++            // بخيط ثاني: حفظ ملف ثقيل على خيط الشاشة يطلّع «التطبيق لا يستجيب»
++            kotlin.concurrent.thread(name = "risha-autosave") { runCatching { project.save(); store.writeThumb(project) } } }
+         owner.lifecycle.addObserver(o)
+         onDispose { owner.lifecycle.removeObserver(o) }
+     }
+     // التشغيل الحقيقي بمعدل إطارات المشروع
+     val audioPreview = remember(project) { com.risha.studio.export.AudioMix.Preview(ctx, project) }
++    DisposableEffect(st) { onDispose { st.scene.close() } }
+     DisposableEffect(audioPreview) { onDispose { audioPreview.stop() } }
+     LaunchedEffect(st.playing) {
+         if (st.playing) runCatching { audioPreview.play(st.frame.toFloat()) } else audioPreview.stop()
+         var last = st.frame
++        // الوقت الحقيقي هو الي يحدد الإطار: إذا الجهاز تأخر يقفز إطار وما تصير الحركة بطيئة ولا تطلع برا الصوت
++        val f0 = st.frame; val t0 = System.nanoTime()
+         while (st.playing) {
+-            delay((1000L / project.summary.fps.coerceAtLeast(1)))
+-            st.frame = (st.frame + 1) % project.summary.frames.coerceAtLeast(1)
++            val fps = project.summary.fps.coerceAtLeast(1)
++            val step = ((System.nanoTime() - t0) / 1e9 * fps).toLong()
++            delay((((step + 1) * 1000.0 / fps) - (System.nanoTime() - t0) / 1e6).toLong().coerceAtLeast(1))
++            if (!st.playing) break
++            st.frame = ((f0 + ((System.nanoTime() - t0) / 1e9 * fps + 0.05).toLong()) % project.summary.frames.coerceAtLeast(1)).toInt()
+             if (st.frame < last) runCatching { audioPreview.play(0f) } // رجع للبداية: الصوت يرجع وياه
+             last = st.frame
+         }
